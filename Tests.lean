@@ -33,6 +33,7 @@ import Tests.Turtle.W3C
 import Tests.Turtle.W3C12
 import Tests.Datasets.Iso
 import Tests.Datasets.Model
+import Tests.Datasets.Skolem
 import Tests.Datasets.NQuads
 import Tests.Datasets.TriG
 import Tests.Datasets.W3C
@@ -42,3 +43,4 @@ import Tests.Text.Hash
 import Tests.Canon.Scenarios
 import Tests.Canon.W3C
 import Tests.Guide.Core
+import Tests.Module.Import
