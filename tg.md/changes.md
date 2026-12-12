@@ -301,3 +301,19 @@ Capability `datasets`, requirement *Skolemization*, added without a change folde
 
 - status:: applied
 
+
+## add-owl-property-chains
+
+PR #11, by Nicolas Rouquette: `prp-spo2` of OWL 2 RL as `prp-spo2-2` and `prp-spo2-3`, each proven sound against `OWLConds.propertyChain`. Release v0.7.0.
+
+Capability `owl-rl`, requirement *Property chains*, added without a change folder. See [[decisions#Property chains as one rule per length]].
+
+- status:: applied
+
+## owl-expose-rules
+
+PR #10, by Nicolas Rouquette: the rule files of `leanrdf-owl` are exposed and their pattern helpers public in `LeanRDF.Owl.Build`, so that packages outside LeanRDF can prove a rule is in a rule set and use it in `Derives`. Release v0.7.0.
+
+Done without an OpenSpec change. Depends on [[changes#add-owl-property-chains]] and [[changes#lean-module-system]]. See [[decisions#Core, OWL and SHACL libraries are Lean modules]].
+
+- status:: applied
