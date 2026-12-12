@@ -27,33 +27,12 @@
 - **THEN** they are among `propext`, `Classical.choice` and `Quot.sound`
 
 ### Requirement: Datatype typing in every position
-`rdfsRules` SHALL include GrdfD1 for `xsd:string`, `rdf:langString` and `rdf:dirLangString` in subject position, and for a literal in subject or object position of a triple term typed `rdfs:Proposition`. Each SHALL be proven sound under `RDFSCore`, and the statements of `rdfsRules_sound` and `Derives.sound` SHALL not change.
+`rdfsRulesOver ds` SHALL include, for every `ds` including `[]`, GrdfD1 for `xsd:string`, `rdf:langString` and `rdf:dirLangString` in subject position, and for a literal in subject or object position of a triple term typed `rdfs:Proposition`. Each SHALL be proven sound under `RDFSCore`. `rdfsRules`, its rule count and its rules digest SHALL not change, and the statements of `rdfsRules_sound` and `Derives.sound` SHALL not change.
 
-#### Scenario: A literal inside a triple term is typed under RDFS
-- **WHEN** `ex:r rdf:reifies <<( ex:a ex:p "x"@en )>> .` is saturated under `rdfsRules`
+#### Scenario: A literal inside a triple term is typed under RDFS over D₀
+- **WHEN** `ex:r rdf:reifies <<( ex:a ex:p "x"@en )>> .` is saturated under `rdfsRulesOver []`
 - **THEN** `"x"@en rdf:type rdf:langString` is derived, through `Grdfs14-o` and `GrdfD1-langString-in-o`
 
-#### Scenario: Existing certificates are still accepted
-- **WHEN** every certificate recorded before this change is checked under `rdfsRules`
-- **THEN** each is accepted
-
-## MODIFIED Requirements
-
-### Requirement: RDFS rule set
-`rdfsRules` SHALL be `rdfsBasicRules ++ rdfsExtraRules ++ axiomRules`: `rdfsBasicRules` are rdfs2, 3, 5, 7, 9 and 11; `rdfsExtraRules` are rdfD2, rdfs4a, 4b, 6, 8, 10, 12, 13, GrdfD1 for the three base datatypes in subject and object position and inside propositions, the three `rdf:_n` axioms for predicates, and the proposition rules; `axiomRules` has one rule per RDF and RDFS axiom without `rdf:_n` and per rdfs1 triple for D. `rdfsRules_sound` SHALL prove every rule sound.
-
-#### Scenario: The six proven rules
-- **WHEN** the names of `rdfsBasicRules` are listed
-- **THEN** they are `rdfs2`, `rdfs3`, `rdfs5`, `rdfs7`, `rdfs9`, `rdfs11` in that order
-
-#### Scenario: The full rule set
-- **WHEN** the rule lists are inspected
-- **THEN** the extra rules have the names above in order, there are 53 axiom rules, and the total, 80 plus the new GrdfD1 variants, is pinned in the test
-
-#### Scenario: New rules check and derive
-- **WHEN** a certificate using rdfD2, rdfs4a, rdfs4b, GrdfD1-string, an axiom, the container type axiom, rdfs12 and rdfs7 is checked
-- **THEN** all ten nodes are accepted and `Derives rdfsRules g (ex:seq rdfs:member ex:a)` is obtained
-
-#### Scenario: RDF 1.2 axioms are rules
-- **WHEN** `axiomRules` is inspected
-- **THEN** it contains the axioms `rdf:reifies rdf:type rdf:Property`, `rdf:reifies rdfs:domain rdfs:Resource`, `rdf:reifies rdfs:range rdfs:Proposition`, `rdfs:Proposition rdfs:subClassOf rdfs:Resource` and `rdf:dirLangString rdf:type rdfs:Datatype`
+#### Scenario: The rdfs rule set and its digest are unchanged
+- **WHEN** `rulesDigest rdfsRules` is computed after this change
+- **THEN** it equals the digest bound in the envelopes of the recorded `rdfs` certificates, and every one of them is accepted without `--datatypes`

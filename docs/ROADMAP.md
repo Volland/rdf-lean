@@ -207,4 +207,17 @@ The agentic features above sit on a semantic core with known limits, each record
 | V5 | `add-differential-testing` | Unproven parsers and certificate reader covered by fixed tests only | — |
 | V6 | `complete-sparql-datasets` | `FROM` / `FROM NAMED`; no RDF/XML reader | — |
 
-**Order.** V1 first: it turns the RDFS verdicts into a decision procedure, and it makes F9's PERMIT/DENY total in its fragment. O1 next, because F9's numeric and temporal policies wait for it. Then the assurance items V2 and V4, which are cheap and serve auditors, and O6 and O5, which are small. O2, O3 and O4 are coverage, and V3, V5 and V6 are hardening. Schedule those when a user needs them.
+**Order.** O6 and O5 first. Both are small, and both change the countermodel layer (`Presentation.dinterp`, `Canonical.build`) that V1's completeness proof is about. Landing them before V1 means V1 is proven once, against the final model layer: without the `IsWellTyped` hypothesis (O6), and with triple terms partly inside its fragment (O5). V1 next: it turns the RDFS verdicts into a decision procedure, and it makes F9's PERMIT/DENY total in its fragment. O1 after it, because F9's numeric and temporal policies wait for it; O1 leaves `rdfsRules` unchanged, so it does not reopen V1's proofs. Then the assurance items V2 and V4, which are cheap and serve auditors. O2, O3 and O4 are coverage, with O2 before O3 so that `OWLCondsFull.toOWLConds` is written once over the final `OWLConds`. V3, V5 and V6 are hardening. Schedule those when a user needs them.
+
+**Shared surfaces.** The changes are independent in scope, but several edit the same definitions. Whichever lands second rebases its delta and re-proves what the first one moved:
+
+| Surface | Changes | What the second one must do |
+|---|---|---|
+| `Canonical.build` | O5, V1, O1 | V1 restates `build` as pure functions with lemmas; O5 (per-key triple sorts) and O1 (literal kinds) must keep those lemmas, or land before V1 |
+| `Presentation`, `countermodels#Model presentations`, `#Negative entailment conformance` | O1, O5, O6 | rebase the delta; the conformance counts in the spec are the sum of all three |
+| `DInterp` | O6, O1 | O6 adds `strVal_lex`; every model O1 builds (`dinterpOver`, the `ds` small models) must then prove it |
+| `OWLConds` | O2, O3 | O2 adds seven fields; `OWLCondsFull.toOWLConds` must cover them |
+| `rules.digest` of recorded envelopes | O2 | `owl` and `el` envelopes are re-bound with `--emit-envelope`; no other change of the track moves a digest |
+| `nativeDecide` list | V2, V4 | V4's lock shrinks when V2 lands; regenerate it with `--update-lock` |
+| main theorem list | V4 and every proof change | V4's `trust/theorems.json` gains the new theorems of V1, V3, O1, O3, O4 and V2's kernel theorems |
+| parser generators | V5, V6, O6 | V5's generators add RDF/XML after V6, and follow O6's stricter IRI and language-tag checks |

@@ -32,7 +32,7 @@ None.
 
 ## Impact
 
-**Roadmap:** Ontology/verification track, item O5. No dependency on other changes. `add-d-entailment` (O1) also modifies `countermodels#Model presentations` and `#Negative entailment conformance` (new literal kinds, the datatype tests); whichever change is archived second rebases its delta on the other. `add-rdfs-decision-procedure` (V1) benefits: its completeness argument needs countermodels that separate triple terms.
+**Roadmap:** Ontology/verification track, item O5. No dependency on other changes. `add-d-entailment` (O1) also modifies `countermodels#Model presentations` and `#Negative entailment conformance` (new literal kinds, the datatype tests); whichever change is archived second rebases its delta on the other. `add-rdfs-decision-procedure` (V1) benefits: its completeness argument needs countermodels that separate triple terms. Both edit `Canonical.build`, and V1 proves lemmas about it, so this change should land before V1 (`docs/ROADMAP.md` §8, *Shared surfaces*).
 
 **Code:**
 - `LeanRDF/Model/Presentation.lean` (`tripleSorts`, `ttSort`, `sortOf`, `TripleOK`, a new `TripleSortsOK`), `LeanRDF/Model/Interp.lean` (`sden`, `holds_iff`), `LeanRDF/Model/Index.lean` (`sdenX`, the index of the table, `sdenX_eq`), `LeanRDF/Model/Lift.lean` (`RDFSSorts.proposition`), `LeanRDF/Model/Check.lean` (proofs only), `LeanRDF/Model/Canonical.lean` (`build`), `LeanRDF/Model/Json.lean`;

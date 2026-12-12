@@ -85,7 +85,14 @@ theorem checkQueryOver_sound_d (hq : ∀ t ∈ q, t.WellFormed)
 
 `Guard.valueIn v d` holds when `σ v` is a literal whose value is in the value space of `d`. GrdfD1 for `d ∈ ds` is generated in object position (`?x ?a ?l`), subject position (`?l ?a ?y`) and, under RDFS, inside a proposition (`<<( ?a ?b ?l )>> rdf:type rdfs:Proposition` and the subject form), with head `?l rdf:type d`. `GrdfD1-decimal-of-integer` types an integer literal `xsd:decimal` when both are in `ds`. `rdfRulesOver ds = rdfRules ++ datatypeRulesOver ds` and `rdfsRulesOver ds = rdfsRules ++ datatypeRulesOver ds ++ propositionDatatypeRulesOver ds ++ (datatype axioms for ds)`. Soundness is proven against `XsdCore ds`, a `SimpleInterp` predicate with the value and class conditions, derived from `XsdInterp.IsRDF` and `IsRDFS`.
 
-The same position variants are added to `rdfsRules` for the three base datatypes, sound under `RDFSCore`. Under RDFS every denoting triple term is typed `rdfs:Proposition` by the Grdfs14 rules, so literals at any depth are typed. The RDF regime has no proposition typing, so there a literal inside a triple term is still not typed.
+The same position variants for the three base datatypes are part of `rdfsRulesOver ds` for every `ds`, including `[]`, and are sound under `RDFSCore`. Under RDFS every denoting triple term is typed `rdfs:Proposition` by the Grdfs14 rules, so literals at any depth are typed. The RDF regime has no proposition typing, so there a literal inside a triple term is still not typed.
+
+### rdfsRules stays frozen
+
+`rdfsRules` is not changed by this change; the base-datatype position variants go into `rdfsRulesOver` only.
+
+- **Alternative rejected:** add the variants to `rdfsRules`. `rulesDigest rdfsRules` is bound in the envelope of every recorded `rdfs` certificate (`check/CheckTests/data/pets-*.json`, `cats-clash*.json`), so each would be rejected with `envelope: rules digest mismatch`; and the completeness proofs of `add-rdfs-decision-procedure` (V1), which are about the closure under `rdfsRules`, would have to be redone.
+- **Reason:** the change stays additive: no recorded envelope, no verdict and no proof over `rdfsRules` moves. Switching the default `rdfs` regime to `rdfsRulesOver []` is a separate, deliberate step for a release: it re-binds the corpus with `--emit-envelope` ([[decisions#Rules digest from a canonical rendering]]) and lets V1 drop its "literals asserted as objects" fragment condition in the same step.
 
 - **Alternative rejected:** a guard "the literal occurs at any depth" with a head that names it. The head variable would not occur in the body.
 - **Reason:** the proposition rules already reach every depth, and the new rules piggyback on them. Motivated by [[constraints#RDF 1.2 entailment patterns]] (rdfD1 applies to every literal that appears) and [[decisions#Rules generated from Lean]].

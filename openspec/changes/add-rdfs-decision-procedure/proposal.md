@@ -42,7 +42,7 @@ None. `countermodels`, `certificates`, `inconsistency` and `certificate-check` a
 
 ## Impact
 
-**Roadmap:** Ontology/verification track, item V1. It needs no pending change. Related changes:
+**Roadmap:** Ontology/verification track, item V1. It needs no pending change, but it should land after `tighten-lexical-checks` (O6) and `add-triple-term-sorts` (O5): both change the presentation layer that its completeness proof reads (`Presentation.dinterp`, `Canonical.build`), and landing first would make each of them re-prove this change's lemmas. Related changes:
 - `add-triple-term-sorts` (O5) can drop part of the no-triple-terms condition of the fragment;
 - `tighten-lexical-checks` (O6) makes INCONSISTENT imply entailment of every query, under the `RDFSEntails` of the library;
 - `add-d-entailment` (O1) changes the semantics, and the completeness theorem must then be proven again for the new datatypes;

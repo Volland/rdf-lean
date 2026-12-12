@@ -31,7 +31,7 @@ None. The `release` capability is not changed: putting the manifest into release
 
 ## Impact
 
-**Roadmap:** Ontology/verification track, item V4 (part of roadmap F12: the manifest only; signing, reproducible builds, SLSA provenance and the regulatory mapping are not in this change). No dependency on other changes of the track. With `shrink-trusted-base` (V2) the manifest also reports the `-- native:` reasons, and its `nativeDecide` list gets shorter; either can land first.
+**Roadmap:** Ontology/verification track, item V4 (part of roadmap F12: the manifest only; signing, reproducible builds, SLSA provenance and the regulatory mapping are not in this change). No dependency on other changes of the track. With `shrink-trusted-base` (V2) the manifest also reports the `-- native:` reasons, and its `nativeDecide` list gets shorter; either can land first. The packages added by the track place differently: `decide/` (V1) is above the checker and its completeness theorems are main theorems, so `trust/` requires it once both land, while its executable `leanrdf-decide` is not trusted (its evidence is re-checked by `leanrdf-check`); `fuzz/` (V5) is test tooling and is never required.
 
 **Code:**
 - new package `trust/` (`lakefile.lean`, `lean-toolchain`, `lake-manifest.json`, `LeanRDFTrust/{Theorems,Axioms,Native,Digest,Executables,Simplifications,Manifest,Comparator}.lean`, `TrustMain.lean`, `TrustTests/`);
