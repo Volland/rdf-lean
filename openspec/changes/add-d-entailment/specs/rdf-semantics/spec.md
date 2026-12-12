@@ -44,6 +44,10 @@ The library SHALL define `DEntailsOver ds`, `RDFEntailsOver ds` and `RDFSEntails
 - **WHEN** `:a1 :p1 <<( :a :b "042"^^xsd:integer )>>` is normalized over `[integer]`
 - **THEN** it becomes `:a1 :p1 <<( :a :b "42"^^xsd:integer )>>`
 
+#### Scenario: Unrecognized datatypes are not equated
+- **WHEN** `{ex:a ex:p "1"^^xsd:int . ex:a ex:p "01"^^xsd:int}` is normalized over all five datatypes
+- **THEN** both triples are kept as they are, and the graph still has two triples
+
 #### Scenario: Normalization preserves satisfaction
 - **WHEN** the axioms of `XsdInterp.satisfies_vnorm` are printed
 - **THEN** they are among `propext`, `Classical.choice` and `Quot.sound`
@@ -59,39 +63,10 @@ The test suite SHALL show with kernel proofs, without `native_decide`, that an R
 - **WHEN** `{ex:a ex:p "1"^^xsd:integer}` and `{ex:a ex:p "2"^^xsd:integer}` are given
 - **THEN** a kernel proof shows the first does not `RDFSEntailsOver` the second over the five datatypes
 
+#### Scenario: Ill-typed strings do not empty the class
+- **WHEN** the RDFS `XsdInterp` over the five datatypes is applied to `"a\u0000b"^^xsd:string`
+- **THEN** `IL` is undefined on it, and the model is still an `XsdInterp`, also with the `DInterp.strVal_lex` field of `tighten-lexical-checks`, so entailment over a `ds` containing `string` is not vacuous
+
 #### Scenario: The base small model is unchanged
 - **WHEN** the small-model family is instantiated with `ds = []`
 - **THEN** it is definitionally the model of `Tests/Semantics/SmallModel.lean` before this change, and every existing model theorem keeps its statement
-
-## MODIFIED Requirements
-
-### Requirement: RDF 1.2 semantics conformance
-`lake test` in `leanrdf-elpi` SHALL run the W3C RDF 1.2 `rdf-semantics` suite with each test's recognized datatypes `ds`. A positive test SHALL pass only on a certificate the checker accepts under its regime, over `ds` when non-empty. A test with result `false` SHALL pass only on an accepted clash certificate over `ds`. A negative test SHALL be reported "not derived", never "not entailed", without a countermodel. Tests needing `rdf:JSON` or `RDFS-Plus` SHALL be listed with reasons.
-
-#### Scenario: Positive tests are certified
-- **WHEN** the positive tests of the simple, RDF and RDFS regimes run
-- **THEN** each produces a certificate that the checker accepts under its regime's rules
-
-#### Scenario: Triple terms are not asserted
-- **WHEN** `triple-term-not-asserted` runs
-- **THEN** its result is not derived, and a kernel countermodel shows the non-entailment
-
-#### Scenario: Propositions are certified
-- **WHEN** `triple-terms-propositions` and `reifies-range` run
-- **THEN** both are certified under RDFS
-
-#### Scenario: Skipped tests are listed with reasons
-- **WHEN** the suite runs
-- **THEN** the only tests not run are those in the expected-not-run file, each with its reason
-
-#### Scenario: Literals in triple terms are transparent
-- **WHEN** `opaque-literal` runs
-- **THEN** a certificate for `canonical-literal.ttl` from `non-canonical-literal.ttl` is accepted by `checkQueryOver [integer] simpleRules`, which proves D-entailment over `{xsd:integer}`
-
-#### Scenario: A malformed literal is inconsistent
-- **WHEN** `malformed-literal` runs
-- **THEN** a clash certificate using `d-clash-o` is accepted under `rdfRulesOver [integer]`, which proves that no RDF `XsdInterp [integer]` satisfies the graph
-
-#### Scenario: Only the rdf:JSON tests are skipped
-- **WHEN** the expected-not-run file is read
-- **THEN** it lists exactly the seven `json-*` tests, each with a reason that names a section of `tg.md/simplifications.md`

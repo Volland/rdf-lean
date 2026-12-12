@@ -1,6 +1,6 @@
 ## Context
 
-- `DInterp` (`LeanRDF/Semantics/Interpretation.lean`) has `strVal : String → Option Dom`, `strVal_inj` and `IL_str : IL (.typed s xsd.string) = strVal s`. Nothing says where `strVal` is `none`.
+- `DInterp` (`LeanRDF/Semantics/Interpretation.lean`) has `strVal : String → Option Dom`, `strVal_inj` and `IL_str : IL (.typed s xsd.string) = strVal s`. Nothing says where `strVal` is `none` and nothing says where it is `some`: `strVal ≡ none` is a `DInterp`, in which no string literal denotes and, by `string_class` (`LeanRDF/Semantics/RDFS.lean`), the class `xsd:string` is empty.
 - `LeanRDF/Entailment/Clash.lean` defines `SimpleInterp.WellTypedStrings`, `DInterp.IsWellTyped`, `RDFSClashCore := RDFSCore I ∧ I.WellTypedStrings`, `dClashString` and `dClashString_sound : dClashString.SoundIn RDFSClashCore`. `checkClash_sound_rdfs` (`LeanRDF/Cert/Clash.lean`) concludes `¬ ∃ I : DInterp, I.IsRDFS ∧ I.IsWellTyped ∧ I.Satisfies g`, and `Regime.Inconsistent .rdfs` in `check/LeanRDFCheck/Regime.lean` repeats it.
 - [[decisions#The datatype clash is about xsd:string only]] chose this fallback because the test models define `strVal` as total: `Presentation.dinterp` (`strVal s := some (.lit (.typed s xsd.string))`, `IL l := some (.lit (normLit l))`) and the small-model family (`Tests/Semantics/SmallModel.lean`), on which the OWL test model (`owl/OwlTests/Model.lean`) is built.
 - `Xsd.isStringLexical` is in `LeanRDF/Entailment/Rule.lean`, which the semantics does not import.
@@ -9,9 +9,9 @@
 ## Goals / Non-Goals
 
 **Goals:**
-- Every `DInterp` leaves ill-typed `xsd:string` literals without a value, as RDF 1.2 Semantics §7.1 requires, and the RDFS clash theorem states unsatisfiability over all RDFS interpretations.
+- Every `DInterp` leaves ill-typed `xsd:string` literals without a value and gives every well-typed one a value, as RDF 1.2 Semantics §7.1 requires, and the RDFS clash theorem states unsatisfiability over all RDFS interpretations.
 - The parsers accept only IRIs that RFC 3987 accepts and language tags that BCP 47 calls well-formed.
-- No rule-soundness theorem is weakened, and the RDFS clash theorem is strengthened. The entailment relations come to mean exactly what the spec defines (see *What changes in meaning*).
+- No rule-soundness theorem is weakened, and the RDFS clash theorem is strengthened. For `D = {rdf:langString, rdf:dirLangString, xsd:string}`, `DInterp` comes to be the class of D-interpretations §7.1 defines, so the entailment relations mean what the spec defines for that `D` (see *What changes in meaning*).
 
 **Non-Goals:**
 - Datatypes other than `xsd:string`. `add-d-entailment` (O1) handles ill-typed literals of the datatypes it recognizes, in its own interpretation structure.
@@ -24,7 +24,14 @@
 
 ### Ill-typed strings in every D-interpretation
 
-`DInterp` gains `strVal_lex : ∀ s, Xsd.isStringLexical s = false → strVal s = none`. `DInterp.IsWellTyped` stays as a definition, and the new theorem `DInterp.isWellTyped : ∀ I : DInterp, I.IsWellTyped` is proven from `strVal_lex` and `IL_str`. `checkClash_sound_rdfs` drops the conjunct:
+`DInterp` gains two fields, one per direction of §7.1, which sets `IL("sss"^^xsd:string) = L2V(I(xsd:string))(sss)` with `L2V` defined exactly on the lexical space:
+
+```
+strVal_lex      : ∀ s, Xsd.isStringLexical s = false → strVal s = none
+strVal_lex_some : ∀ s, Xsd.isStringLexical s = true  → (strVal s).isSome
+```
+
+Together they give the new theorem `DInterp.strVal_isSome_iff : (I.strVal s).isSome ↔ Xsd.isStringLexical s = true`. `DInterp.IsWellTyped` stays as a definition, and the new theorem `DInterp.isWellTyped : ∀ I : DInterp, I.IsWellTyped` is proven from `strVal_lex` and `IL_str`. `checkClash_sound_rdfs` drops the conjunct:
 
 ```
 theorem checkClash_sound_rdfs {g : Graph} {c : Certificate}
@@ -35,14 +42,15 @@ theorem checkClash_sound_rdfs {g : Graph} {c : Certificate}
 `RDFSClashCore` and `dClashString_sound` are unchanged; the proof supplies `I.isWellTyped`.
 
 - **Alternative rejected:** keep the assumption. It makes the theorem about a class of interpretations the spec does not define.
+- **Alternative rejected:** `strVal_lex` alone. Then `strVal ≡ none` stays a `DInterp`: no `xsd:string` literal denotes, `xsd:string` has an empty class, and `RDFEntails` still quantifies over interpretations §7.1 does not allow. For example the empty graph would not RDF-entail `_:b rdf:type xsd:string`, which it does under the spec.
 - **Alternative rejected:** a total `strVal` with `IL_str` changed to `IL (.typed s xsd.string) = if isStringLexical s then strVal s else none`. Values would exist for ill-typed strings and be in the class `xsd:string` through `string_class`, which the spec rules out.
-- **Reason:** one field states §7.1 directly, and every theorem stated over `DInterp` keeps its text. Motivated by [[constraints#Ill-typed literals have no denotation]] and [[constraints#RDF 1.2 RDF interpretations]]; amends [[decisions#The datatype clash is about xsd:string only]].
+- **Reason:** two fields state §7.1 directly, and every theorem stated over `DInterp` keeps its text. Motivated by [[constraints#Ill-typed literals have no denotation]] and [[constraints#RDF 1.2 RDF interpretations]]; amends [[decisions#The datatype clash is about xsd:string only]].
 
-**What changes in meaning.** `SimpleEntails` does not mention `DInterp` and is unchanged. `DEntails`, `RDFEntails` and `RDFSEntails` now quantify over the D-interpretations the spec defines, where before they quantified over a superset that let ill-typed strings have values. A theorem `g.RDFSEntails q` is therefore formally weaker than the same text before, and exactly the spec's statement. Rule soundness itself is not weakened: `Rule.SoundIn RDFSCore`, `Rule.SoundIn RDFCore` and `Derives.holdsIn` are stated over `SimpleInterp` predicates that do not mention `strVal`, so they still hold for the old, larger class. The clash theorem moves the other way and becomes strictly stronger. Countermodel theorems (`¬ g.RDFSEntails q`) become stronger too, because their presentations now satisfy the extra field.
+**What changes in meaning.** `SimpleEntails` does not mention `DInterp` and is unchanged. `DEntails`, `RDFEntails` and `RDFSEntails` now quantify over the D-interpretations the spec defines, where before they quantified over a superset that let ill-typed strings have values and well-typed strings have none. `D` is a parameter of the spec, and for this `D` the class is now the spec's class: the old superset was a transcription error, and narrowing it is a correction. Each entailment theorem now states the spec's statement. Rule soundness is untouched: `Rule.SoundIn RDFSCore`, `Rule.SoundIn RDFCore` and `Derives.holdsIn` are stated over `SimpleInterp` predicates that do not mention `strVal`. The clash theorem becomes strictly stronger. Countermodel theorems (`¬ g.RDFSEntails q`) keep their text and now speak about the spec's class, because their presentations satisfy both new fields.
 
 ### Ill-typed strings get sort 0 in presentations
 
-`litNormal` becomes false for `typed s xsd.string` with `isStringLexical s = false`, so such a carrier element has sort 0, as a literal with a non-lowercase tag does. `Presentation.interp` sets `IL l := none` for an ill-typed string and `some (.lit (normLit l))` otherwise; `dinterp` sets `strVal s := if isStringLexical s then some (.lit (.typed s xsd.string)) else none`. `sden` gives `none` for an ill-typed string. `kind_string_iff` becomes `P.kind (P.sortOf x) = .string ↔ ∃ s, Xsd.isStringLexical s = true ∧ x = .lit (.typed s xsd.string)`.
+`litNormal` becomes false for `typed s xsd.string` with `isStringLexical s = false`, so such a carrier element has sort 0, as a literal with a non-lowercase tag does. `Presentation.interp` sets `IL l := none` for an ill-typed string and `some (.lit (normLit l))` otherwise; `dinterp` sets `strVal s := if isStringLexical s then some (.lit (.typed s xsd.string)) else none`, which gives `strVal_lex` and `strVal_lex_some` by unfolding the `if`. `sden` gives `none` for an ill-typed string. `kind_string_iff` becomes `P.kind (P.sortOf x) = .string ↔ ∃ s, Xsd.isStringLexical s = true ∧ x = .lit (.typed s xsd.string)`.
 
 - **Alternative rejected:** a new sort kind for ill-typed strings. Nothing may be in it, so sort 0 does the job.
 - **Reason:** the same mechanism already handles literals that no `IL` produces, so the lifting lemmas change in one place. Motivated by [[decisions#Countermodels as finite presentations]].
@@ -51,7 +59,7 @@ A graph that contains an ill-typed string now has no countermodel: `DataHolds` f
 
 ### The small model and the OWL model follow
 
-`Tests/Semantics/SmallModel.lean` sets `IL l := none` on ill-typed strings and makes `strVal` partial; `Ty x xsd.string` requires a lexical string. The OWL test model inherits both and re-proves `isOWL` and `sample_model`. The vacuity graphs contain no ill-typed strings, so every model theorem keeps its statement.
+`Tests/Semantics/SmallModel.lean` sets `IL l := none` on ill-typed strings and makes `strVal` defined exactly on lexical strings, so both new fields hold; `Ty x xsd.string` requires a lexical string. The OWL test model inherits both and re-proves `isOWL` and `sample_model`. The vacuity graphs contain no ill-typed strings, so every model theorem keeps its statement.
 
 - **Reason:** [[decisions#Semantics tested against vacuity]] and [[decisions#The extended model stays a model]] require that the stronger `DInterp` is still satisfiable, by kernel proofs without `native_decide`.
 
@@ -84,7 +92,7 @@ IRIs and language tags are checked where text becomes terms: the four parsers an
 - **The OWL model proof is the largest piece of work.** It was the reason for the fallback. → The model only needs `IL` undefined on ill-typed strings and those strings out of the class `xsd:string`; no OWL condition mentions literals, so the rework is local to `Ty` and `IL`.
 - **Parse speed.** The RFC 3987 recognizer runs on every IRI read. → Measured on the largest W3C files and the benchmark data before and after.
 
-- **Entailment statements narrow to the spec's class.** A reader comparing two versions sees the same theorem text with a smaller class behind it. → The release notes and the decision say so, and `Rule.SoundIn` over `RDFSCore` keeps the old strength for anyone who needs it.
+- **Entailment statements now use the spec's class.** A reader comparing two versions sees the same theorem text with a different class behind it: ill-typed strings lose their values, and well-typed strings always have one. This corrects the transcription of §7.1; it does not weaken a soundness theorem, since the spec's entailment relation is the one the theorems are meant to state. → The release notes and the decision say so. `Rule.SoundIn` over `RDFSCore` and `RDFCore` does not mention `strVal` and is unchanged.
 
 ## Open Questions
 

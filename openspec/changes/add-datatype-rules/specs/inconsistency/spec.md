@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Ill-typed literal clashes
-`dClashRulesOver ds` SHALL be the clash rules `d-clash-s`, `d-clash-p` and `d-clash-o`: a triple whose subject, predicate or object satisfies `containsIllTyped ds`. They SHALL be proven sound under `XsdCore ds`. `checkClash_sound_over_d`, `checkClash_sound_over_rdf` and `checkClash_sound_over_rdfs` SHALL prove that acceptance gives `¬ ∃ I : XsdInterp ds, C I ∧ I.Satisfies g` for no condition, `IsRDF` and `IsRDFS`.
+`dClashRulesOver ds` SHALL be the clash rules `d-clash-s`, `d-clash-p` and `d-clash-o`: a triple whose subject, predicate or object satisfies `containsIllTyped ds`, proven sound under `XsdCore ds`. `checkClash_sound_over_d`, `_rdf` and `_rdfs` SHALL prove that acceptance gives `¬ ∃ I : XsdInterp ds, C I ∧ I.Satisfies g` for no condition, `IsRDF` and `IsRDFS`; under RDFS the clash rules SHALL be `rdfsClashRules ++ dClashRulesOver ds`.
 
 #### Scenario: An ill-typed integer in a triple term clashes
 - **WHEN** `:a1 :p1 <<( :a :b "c"^^xsd:integer )>> .` is checked with a clash certificate using `d-clash-o` over `[integer]`

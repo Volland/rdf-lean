@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Full OWL conditions
-`leanrdf-owl` SHALL define `OWLCondsFull`, with one field per subsection 5.1–5.6 and 5.8–5.15 of OWL 2 RDF-Based Semantics, each a structure with one field per table row, "iff" rows as `↔`, sequences through `ListOf` and counts through `AtMost` and `AtLeast`. It SHALL define `DInterp.IsOWLFull` and `Graph.OWLFullEntails`.
+`leanrdf-owl` SHALL define `OWLCondsFull`, with one field per subsection 5.1–5.6 and 5.8–5.15 of OWL 2 RDF-Based Semantics, each a structure with one field per table row, "iff" rows as `↔`, sequences through `ListOf`, counts through `AtMost` and `AtLeast`, and a field `numbers` giving `nni k` and `boolTrue` defined, pairwise distinct values. It SHALL define `DInterp.IsOWLFull` and `Graph.OWLFullEntails`.
 
 #### Scenario: Domains are extensional
 - **WHEN** an interpretation satisfies `IsOWLFull`, `p ∈ IP`, `c ∈ IC`, and every subject of `IEXT(p)` is in `ICEXT(c)`
@@ -10,6 +10,14 @@
 #### Scenario: Exact cardinality
 - **WHEN** an interpretation satisfies `IsOWLFull`, `⟨r, n⟩ ∈ IEXT(I(owl:cardinality))` with `I.IL (nni 2) = some n`, `⟨r, p⟩ ∈ IEXT(I(owl:onProperty))` and `x ∈ ICEXT(r)`
 - **THEN** a lemma gives `AtMost I p x 2 ∧ AtLeast I p x 2`
+
+#### Scenario: Union members are classes
+- **WHEN** an interpretation satisfies `IsOWLFull`, `⟨z, l⟩ ∈ IEXT(I(owl:unionOf))` and `l` denotes `c₁ … cₙ`
+- **THEN** a lemma gives `z ∈ IC` and `cₖ ∈ IC` for every `k`, with no hypothesis that the `cₖ` are classes
+
+#### Scenario: Cardinality literals are distinct
+- **WHEN** an interpretation satisfies `IsOWLFull`
+- **THEN** `I.IL (nni 2)` and `I.IL (nni 3)` are both defined and differ
 
 #### Scenario: Enumerations are exact
 - **WHEN** an interpretation satisfies `IsOWLFull`, `⟨c, l⟩ ∈ IEXT(I(owl:oneOf))` and `l` denotes `y₁ … yₙ`

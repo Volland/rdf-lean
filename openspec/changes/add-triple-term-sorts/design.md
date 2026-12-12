@@ -60,7 +60,7 @@ The existing field `tripleSort` stays, with a new meaning: the sort of every tri
 - **Larger presentations.** One triple sort per closure triple term adds one sort per term to the RDF and RDFS checks, which quantify over all sorts. → Closure triple terms are few in practice. The suite and the demo examples are timed in the test driver before and after.
 - **Query search cost is unchanged.** The search still enumerates resource sorts for the query's blank nodes. Triple sorts are resources, so `irSorts` grows by the number of table entries. → The step budget bounds it, as before.
 - **A wrong REFUTED is still impossible.** The soundness theorems are re-proven over the new `sortOf`; the risk is only a proof that takes longer than planned, not a weaker theorem.
-- **Conflict with O1.** `add-d-entailment` adds literal kinds to the same structures. → Whichever change is archived second rebases its `countermodels` delta; the two touch different fields.
+- **Conflict with O1.** `add-datatype-countermodels` (O1c) adds literal kinds to the same structures. → Whichever change is archived second rebases its `countermodels` delta; the two touch different fields.
 
 ## Open Questions
 

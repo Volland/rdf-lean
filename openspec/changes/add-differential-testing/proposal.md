@@ -37,7 +37,7 @@ None. The parsers and `leanrdf-check` keep their requirements. A bug the fuzzer 
 
 ## Impact
 
-**Roadmap:** Ontology/verification track, item V5. No dependency on other changes of the track. `complete-sparql-datasets` (V6) adds `FROM` and RDF/XML; once it lands, the generators can include them. `shrink-trusted-base` (V2) adds `datalog.tsv`; its certificates can be seeds for mutation once both land.
+**Roadmap:** Ontology/verification track, item V5. No dependency on other changes of the track. `add-rdf-xml` (V6a) adds RDF/XML and `complete-sparql-datasets` (V6b) adds `FROM`; once each lands, the generators can include it. `shrink-trusted-base` (V2) adds `datalog.tsv`; its certificates can be seeds for mutation once both land.
 
 **Code:**
 - new package `fuzz/` (`lakefile.lean`, `lean-toolchain`, `lake-manifest.json`, `LeanRDFFuzz/{Rng,Gen/Rdf,Gen/Sparql,Gen/Cert,Mutate,Oxilite,Oracle,Minimize,Corpus,Cli}.lean`, `FuzzMain.lean`, `FuzzTests/`, `corpus/`, `known-differences.tsv`, `OXILITE_REV`);

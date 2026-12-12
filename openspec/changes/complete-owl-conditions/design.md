@@ -43,6 +43,7 @@ structure OWLCondsFull (I : SimpleInterp) : Prop where
   characteristics : Full.Characteristics I   -- §5.13
   keys            : Full.Keys I              -- §5.14
   npa             : Full.NPA I               -- §5.15
+  numbers         : Full.Numbers I           -- not §5: stands in for Definition 4.1, see below
 def DInterp.IsOWLFull (I : DInterp) : Prop := I.IsRDFS ∧ OWLCondsFull I.toSimpleInterp
 def Graph.OWLFullEntails (g h : Graph) : Prop :=
   ∀ I : DInterp, I.IsOWLFull → I.Satisfies g → I.Satisfies h
@@ -55,11 +56,40 @@ Each section structure has one field per row of the specification's table, named
 -- §5.8: ⟨p, c⟩ ∈ IEXT(I(rdfs:domain)) iff p ∈ IP, c ∈ IC, ∀ x y, ⟨x, y⟩ ∈ IEXT(p) → x ∈ ICEXT(c)
 domain : ∀ p c, I.IEXT (I.IS rdfs.domain) p c ↔
   I.IP p ∧ I.IC c ∧ ∀ x y, I.IEXT p x y → I.InClass x c
--- §5.4: for a sequence cs of classes denoted by l:
---   ⟨z, l⟩ ∈ IEXT(I(owl:unionOf)) iff z ∈ IC, ICEXT(z) = ⋃ ICEXT(c)
-unionOf : ∀ z l cs, ListOf I l cs → (∀ c ∈ cs, I.IC c) →
-  (I.IEXT (I.IS unionOf) z l ↔ I.IC z ∧ ∀ y, I.InClass y z ↔ ∃ c ∈ cs, I.InClass y c)
+-- §5.4: "if s sequence of c1,…,cn ∈ IR then (z,s) ∈ IEXT(owl:unionOf)
+--   iff z, c1, …, cn ∈ IC, ICEXT(z) = ICEXT(c1) ∪ … ∪ ICEXT(cn)"
+unionOf : ∀ z l cs, ListOf I l cs →
+  (I.IEXT (I.IS unionOf) z l ↔
+    I.IC z ∧ (∀ c ∈ cs, I.IC c) ∧ ∀ y, I.InClass y z ↔ ∃ c ∈ cs, I.InClass y c)
+-- §5.4, the same shape with ∩:
+intersectionOf : ∀ z l cs, ListOf I l cs →
+  (I.IEXT (I.IS intersectionOf) z l ↔
+    I.IC z ∧ (∀ c ∈ cs, I.IC c) ∧ ∀ y, I.IR y → (I.InClass y z ↔ ∀ c ∈ cs, I.InClass y c))
+-- §5.5: "if s sequence of a1,…,an ∈ IR then (z,s) ∈ IEXT(owl:oneOf)
+--   iff z ∈ IC, ICEXT(z) = {a1,…,an}"
+oneOf : ∀ z l as, ListOf I l as →
+  (I.IEXT (I.IS oneOf) z l ↔ I.IC z ∧ ∀ y, I.InClass y z ↔ y ∈ as)
 ```
+
+The premise "s sequence of c1,…,cn ∈ IR" is `ListOf I l cs` alone: every element of a `ListOf` is an object of `rdf:first`, so it is in `IR` by `IEXT_wt`. Everything the specification puts after "iff" stays after `↔`, including the members' class membership. Moving `∀ c ∈ cs, I.IC c` into the premise would weaken the row (it would say nothing about a union whose members are not known to be classes), and the "only if" half `OWLConds.unionOf` of `add-list-rule-expansion`, which concludes that the members are classes, would not follow.
+
+The same check applies to every list row; this is the audit, by row:
+
+| row | §  | after "iff" |
+|---|---|---|
+| `owl:intersectionOf` (classes) | 5.4 | `z ∈ IC`, every `cₖ ∈ IC`, extension equality on `IR` |
+| `owl:intersectionOf` (data ranges) | 5.4 | `z ∈ IDC`, every `dₖ ∈ IDC`, extension equality on `LV` |
+| `owl:unionOf` (classes, data ranges) | 5.4 | as `intersectionOf`, with ∪ |
+| `owl:oneOf` (individuals) | 5.5 | `z ∈ IC`, `ICEXT(z) = {a₁,…,aₙ}`; the elements are only in `IR` (premise) |
+| `owl:oneOf` (data values) | 5.5 | `z ∈ IDC`, `ICEXT(z) = {v₁,…,vₙ}`; premise: the elements are in `LV` |
+| `owl:propertyChainAxiom` | 5.11 | `p ∈ IP`, every `pₖ ∈ IP`, the chain inclusion; premise also `n ≥ 1` |
+| `owl:hasKey` | 5.14 | `c ∈ IC`, every `pₖ ∈ IP`, the key condition |
+| `owl:disjointUnionOf` | 5.10 | `c` and every `cₖ ∈ IC`, union equality, pairwise disjointness |
+| `owl:AllDisjointClasses` with `owl:members` | 5.10 | every `cₖ ∈ IC`, pairwise disjointness |
+| `owl:AllDisjointProperties` with `owl:members` | 5.10 | every `pₖ ∈ IP`, pairwise disjointness |
+| `owl:AllDifferent` with `owl:members` or `owl:distinctMembers` | 5.10 | pairwise `aⱼ ≠ aₖ` |
+
+The two existing list fields of `OWLConds`, `intersection` and `propertyChain`, already conclude the members' membership (`∀ c ∈ cs, I.IC c`, `∀ q ∈ ps, I.IP q`), so they follow from these rows by projection. Task 2.2 repeats this audit against the specification text, row by row.
 
 - **Alternative rejected:** strengthen `OWLConds` to the full conditions. Every existing rule proof would then work against a larger structure, the vacuity model would have to satisfy every condition at once, and every downstream user who builds an `OWLConds` value would break.
 - **Alternative rejected:** a flat structure with one field per row (about 150 fields). The section structures follow the specification's layout, so the review of each table is local.
@@ -108,14 +138,42 @@ def nni (n : Nat) : Literal := .typed (toString n) ⟨xsd ++ "nonNegativeInteger
 
 §5.7 is not transcribed. The datatype side of §5.2–§5.6 (`rdfs:Datatype`, data ranges, `owl:onDataRange`, `owl:datatypeComplementOf`) is transcribed over the datatypes `DInterp` recognizes, and numbers and `owl:hasSelf`'s `"true"^^xsd:boolean` are read through canonical literals. A row that needs a value space LeanRDF does not have is stated over `I.IL` of canonical literals only.
 
-So `OWLFullEntails` is OWL 2 RDF-Based entailment relative to D = {`xsd:string`, `rdf:langString`, `rdf:dirLangString`}, without facets. This is recorded as the simplification *OWL 2 full conditions relative to LeanRDF's datatypes* (`impact: scope`), which deviates from [[constraints#OWL 2 RDF-Based Semantics]] (Definition 4.1) and [[constraints#XSD datatypes]].
+So `OWLFullEntails` is OWL 2 RDF-Based entailment relative to D₀ = {`xsd:string`, `rdf:langString`, `rdf:dirLangString`} and the canonical literals of *Cardinality literals as a hypothesis field*, without facets. This is recorded as the simplification *OWL 2 full conditions relative to LeanRDF's datatypes* (`impact: scope`), which deviates from [[constraints#OWL 2 RDF-Based Semantics]] (Definition 4.1) and [[constraints#XSD datatypes]].
 
 - **Alternative rejected:** wait for `add-d-entailment` (O1). The object side of §5, which is what OWL 2 RL and EL rules use, does not need value spaces, and O1 does not add facets either.
 - **Reason:** the object conditions become a theorem now; the datatype gap is the same one the RDFS regimes already state.
 
+### Cardinality literals as a hypothesis field
+
+`IL` is partial, and nothing in `DInterp` constrains a literal of an unrecognized datatype. Without a further hypothesis, `I.IL (nni 2)` may be `none`, which makes every row for 2 vacuous, or equal to `I.IL (nni 3)`, which makes `owl:cardinality 2` and `owl:cardinality 3` the same restriction and the exact rows contradictory for it. The same holds for `"true"^^xsd:boolean` in the `owl:hasSelf` row. A model of such rows is not an OWL 2 interpretation, so a countermodel built on it would refute nothing.
+
+The choice is a field of `OWLCondsFull`, not a hypothesis on each theorem:
+
+```lean
+-- new; boolTrue := "true"^^xsd:boolean, also new
+structure Full.Numbers (I : SimpleInterp) : Prop where
+  nni_def  : ∀ k, ∃ n, I.IL (nni k) = some n
+  nni_inj  : ∀ k k' n, I.IL (nni k) = some n → I.IL (nni k') = some n → k = k'
+  true_def : ∃ t, I.IL boolTrue = some t
+  true_ne  : ∀ k t n, I.IL boolTrue = some t → I.IL (nni k) = some n → t ≠ n
+  apart    : ∀ l k n, l.IsRecognized → I.IL l = some n → I.IL (nni k) ≠ some n ∧ I.IL boolTrue ≠ some n
+```
+
+(`Literal.IsRecognized`, new: the literal's datatype is one of the three that `DInterp` recognizes.) The field is not a row of §5. It stands in for the part of Definition 4.1 that puts `xsd:nonNegativeInteger` and `xsd:boolean` in the datatype map, restricted to canonical literals.
+
+It costs nothing on the positive side. `toOWLConds` does not use it, so `OWLEntails.toFull` and the lifted checker theorems keep their proofs; and every interpretation with the OWL 2 datatype map meets it, so it excludes no intended interpretation. On the negative side it is what makes a countermodel meaningful: `fullModel_isOWLFull` must give distinct values to every `nni k`, so its carrier contains a copy of `Nat`.
+
+Even with `numbers`, an `OWLCondsFull` model is an OWL 2 interpretation only relative to D₀ = {`xsd:string`, `rdf:langString`, `rdf:dirLangString`} plus these canonical literals: non-canonical forms (`"02"^^xsd:nonNegativeInteger`) and other numeric types (`"2"^^xsd:integer`) are not read as numbers, and no other datatype of Definition 4.1 is interpreted.
+
+- **Alternative rejected:** a hypothesis on each theorem that needs it. Only the countermodel side needs it, but a checker that forgot it would accept degenerate models; as a field, `IsOWLFull` cannot be met without it.
+- **Alternative rejected:** leave `IL (nni k)` unconstrained and document the gap. A countermodel could then leave `I.IL (nni 1)` undefined, so that no `owl:maxCardinality 1` row applies, and "refute" an entailment that holds; a collision of two cardinalities would make the exact rows contradictory for those restrictions.
+- **Reason:** bound by [[constraints#OWL 2 RDF-Based Semantics]] (Definition 4.1) and [[constraints#XSD datatypes]]; motivated by [[decisions#Countermodels as finite presentations]]. O1 (`add-d-entailment`) may later replace the field by recognizing `xsd:nonNegativeInteger` and `xsd:boolean`.
+
 ### OWL refutations need the full conditions
 
-A later OWL countermodel checker must check a presentation against `OWLCondsFull`, never against `OWLConds` alone, and its verdict must name the datatypes as `datatypesNote` does. A model of `OWLConds` alone proves `¬ g.OWLEntails q`, which does not refute OWL 2 entailment, because `OWLConds` admits interpretations the specification does not.
+A later OWL countermodel checker must check a presentation against `OWLCondsFull`, never against `OWLConds` alone. A model of `OWLConds` alone proves `¬ g.OWLEntails q`, which does not refute OWL 2 entailment, because `OWLConds` admits interpretations the specification does not.
+
+A model of `OWLCondsFull` is not an OWL 2 RDF-Based interpretation either. It interprets D₀ = {`xsd:string`, `rdf:langString`, `rdf:dirLangString`} and, through `numbers`, the canonical cardinality literals and `"true"^^xsd:boolean`, not the datatype map of Definition 4.1. So `¬ g.OWLFullEntails q` refutes OWL 2 entailment *relative to D₀ and canonical literals* only: an entailment that depends on another datatype, a facet or a non-canonical numeral may be refuted although the specification has it. The verdict must say so, as `datatypesNote` does for RDFS, and must never be presented as plain non-entailment. Positive results are not affected: a proven `OWLFullEntails` holds in every intended interpretation.
 
 - **Alternative rejected:** OWL countermodels against `OWLConds`. Their "refuted" would be a statement about LeanRDF's subset, which [[decisions#Demo never claims non-entailment]] forbids presenting as non-entailment.
 - **Reason:** motivated by [[decisions#Countermodels as finite presentations]] and [[decisions#Demo never claims non-entailment]].
@@ -123,13 +181,14 @@ A later OWL countermodel checker must check a presentation against `OWLCondsFull
 ## Constraints
 
 - [[constraints#OWL 2 RDF-Based Semantics]] (W3C Recommendation, 11 December 2012, Definitions 4.1 and 4.2, §5.1–§5.15) binds every field of `OWLCondsFull`. It now also `constrains` the new requirements.
-- [[constraints#XSD datatypes]] binds the reading of `"n"^^xsd:nonNegativeInteger` and `"true"^^xsd:boolean` through canonical lexical forms.
+- [[constraints#XSD datatypes]] binds the reading of `"n"^^xsd:nonNegativeInteger` and `"true"^^xsd:boolean` through canonical lexical forms, and the field `numbers`, which gives them distinct values.
 
 ## Risks / Trade-offs
 
 - **Transcription errors.** A wrong row of `OWLCondsFull` is not caught by `toOWLConds` if `OWLConds` does not use it. → Each field quotes its table row; a review task compares all tables; the non-vacuity model catches contradictory rows; the countermodel catches a row that is too strong to allow a non-entailment the specification allows.
 - **Model effort.** A model must satisfy every "iff" at once, including `rdfs:subClassOf` as inclusion of extensions and `owl:sameAs` as identity. → Build it with `Prop`-valued extensions defined by the conditions themselves on a small free carrier, as `OwlTests/Model.lean` does, and prove it without `native_decide`. This is the largest task; it may need the presentation lemmas of `add-countermodels`.
-- **Merge order with `add-list-rule-expansion`.** Both change what `OWLConds` must be implied from. → Whichever lands second extends `toOWLConds`; the task list says so.
+- **Merge order with `add-list-rule-expansion`.** O2 adds seven fields to `OWLConds`, so `toOWLConds` must prove them. → If O2 lands first, task 3.1 proves them here. If this change lands first, O2's task 1.4 adds one lemma per field to `FullImplies.lean`; each is a projection of a row in the audit table above (the "only if" half, with the members' class membership taken from the right-hand side), so no row changes.
+- **Cardinality literals.** `numbers` is an assumption on the interpretation, not a theorem. → It is listed in the simplification, it is not used by `toOWLConds`, and it is the first thing O1 can discharge.
 - **Expectations.** A reader may take `OWLFullEntails` for entailment with the OWL 2 datatype map. → The simplification, the docstring and the verdict text name the datatypes.
 
 ## Open Questions

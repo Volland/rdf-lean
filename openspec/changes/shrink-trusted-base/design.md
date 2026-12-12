@@ -83,6 +83,8 @@ The proofs go node by node: `checkNodeK` returning `some t` on `done` implies `c
 `Guard.kernelSafe : Guard → Bool` (new) holds for `stringLiteral`, `langLiteral` and `dirLangLiteral`. These guards only match on a term and compare an IRI with `xsd.string`. `checkNodeK` rejects a node whose rule has any other guard. `containerMembership` calls `containerIndex?`, which uses `String.drop` and `String.toNat?`. `illTypedString` calls `Xsd.isStringLexical`. The kernel does not reduce either.
 
 - **Alternative rejected:** rewrite `containerIndex?` over `String.toList`. On 4.37 a `String` is a `ByteArray`, and the UTF-8 decoding behind `String.toList` may not reduce either. This is an open question, not part of the first step.
+That these three guards reduce is an observation, not yet a measurement: on 4.37 `String` equality compares the underlying `ByteArray`, and task 1.1 confirms that `decide +kernel` evaluates it on IRIs of realistic length. If it does not, `Guard.kernelSafe` holds for no guard, and only guard-free rules qualify. Guards added later (for example the value guards of the `add-d-entailment` series) are not kernel-safe until a test shows they reduce.
+
 - **Reason:** motivated by the new constraint *String slicing is opaque to the kernel*. Certificates that use container rules (`Tests/Entailment/FullRules.lean`) or the datatype clash (`Tests/Cert/Clash.lean`) keep `native_decide`, with the reason `guard`.
 
 ### Small certificates by fixed bounds
@@ -107,6 +109,8 @@ Tests write `checkQueryK_sound (by decide +kernel)`. The `+kernel` option skips 
 - a `#guard` that the literal data and query have the same triples as the files they came from.
 
 The `#guard` runs compiled code, but it is not part of the theorem. It only ties the literal to the file for the reader. `scripts/emit-kernel.sh` regenerates `check/CheckTests/Kernel/` from `corpus.tsv`, and the `check` job fails if the result differs from the committed files.
+
+The kernel path checks the certificate body only. It never verifies a version-2 envelope: the envelope's digests are SHA-256 over RDFC-1.0 canonical N-Quads, and neither reduces in the kernel. `checkRegimeK` therefore takes the regime as an argument rather than reading it from the envelope, and the kernel theorem says nothing about digests. Binding a certificate to its graph stays the job of the compiled `leanrdf-check`, which runs `Envelope.verify` before it emits the Lean file.
 
 - **Alternative rejected:** run the kernel on parsed data. The parsers are `partial`, so the kernel cannot evaluate them.
 - **Reason:** the theorem the kernel proves is about the literal graph, and it says so. The emitter is untrusted: a wrong emitter yields a theorem about other data, which the `#guard` catches.

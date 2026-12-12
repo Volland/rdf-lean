@@ -35,7 +35,7 @@ The semantics of a schema Σ over a data graph G is the well-founded fixpoint of
 ```lean
 -- new, Fixpoint.lean
 abbrev Assign := Term → Nat → Prop
--- V: violations read at positive references, W: at negative ones
+-- V: violations read at positive occurrences, W: at negative ones
 def violOp (G : Graph) (Σ : Schema) (V W : Assign) : Assign := fun x i =>
   (Σ.get i).deactivated = false ∧
   ∃ c ∈ (Σ.get i).comps, ¬ CompHoldsR G Σ (fun v j => ¬ V v j) (fun v j => ¬ W v j) (Σ.get i).path c x
@@ -51,7 +51,16 @@ def SchemaConforms (G) (Σ) : Prop :=
   ∀ i < Σ.size, ∀ x, IsFocusR G (Σ.get i) x → Typing G Σ x i = .conforms
 ```
 
-`CompHoldsR` (new) is `CompHolds` with each shape reference read from an assignment, positive references from the first and negative from the second. `lfp` is the Knaster–Tarski least fixpoint on `Assign`, the intersection of all pre-fixpoints, so no finiteness is needed in the definition.
+`CompHoldsR` (new) is `CompHolds` with each *occurrence* of a shape reference read from an assignment: a positive occurrence reads conformance as `¬ V`, a negative one as `¬ W`. An occurrence is positive when more conformance to the referenced shape can only make the component hold more, and negative when it can only make it hold less. Read off the definitions in `Semantics.lean`:
+- `.node`, `.property`, `.and`, `.or`: positive.
+- `.not`: negative.
+- `.qualifiedMin s n sibs`: a value node counts when it conforms to `s` and to no sibling (`Conforms s y ∧ NoneConform sibs y`), and at least `n` must count. More conformance to `s` gives more counted nodes, so `s` is positive. More conformance to a sibling gives fewer, so the siblings are negative.
+- `.qualifiedMax s n sibs`: the same nodes count, and at most `n` may. The order flips: `s` is negative and the siblings are positive.
+- `.xone ss`: `OneConforms (s :: ss) v` is `(Conforms s v ∧ NoneConform ss v) ∨ (¬ Conforms s v ∧ OneConforms ss v)`. Unfolded, it is a disjunction over `i` of `Conforms sᵢ v ∧ ⋀ j ≠ i, ¬ Conforms sⱼ v`. Each operand occurs positively in its own disjunct and negatively in the others. `OneConformsR` reads the positive occurrence from `V` and every negative one from `W`.
+
+With this split, `violOp_mono` and `violOp_anti` hold occurrence by occurrence. The stratification graph has one edge per occurrence, labelled with its polarity. An `sh:xone` operand gets both a positive and a negative edge, so a cycle through `sh:xone` is not stratified, as a cycle through `sh:not` is not.
+
+`lfp` is the Knaster–Tarski least fixpoint on `Assign`, the intersection of all pre-fixpoints, so no finiteness is needed in the definition.
 
 - **Alternative rejected:** the well-founded semantics of the *conformance* operator, the usual orientation. It makes conformance need a finite reason. Two people who know each other then violate `PersonShape sh:property [ sh:path ex:knows ; sh:node PersonShape ]`. This is the most common recursive shape, and every implementation we know of accepts it.
 - **Alternative rejected:** supported models with brave validation (Corman et al. 2018). Validation is NP-complete. It also disagrees with the stratified maximal typing: with `S1 sh:node S1`, `S2 sh:not S1` and a target `x` of `S2`, brave validation picks `S1(x)` false and conforms, while the maximal typing has `S1(x)` true and reports a violation.
@@ -98,11 +107,13 @@ theorem validateSchema_undetermined (Σ : Schema) {x : Term} {i : Nat} :
 
 ### Undetermined is a third outcome, not a violation
 
-`validateSchema` returns `undetermined : List (Term × Nat)` beside `results`. The report conforms only when both are empty. In Turtle, each pair is written as `[] a lrsh:UndeterminedResult ; sh:focusNode x ; sh:sourceShape s`, with `lrsh:` = `https://volland.github.io/rdf-lean/ns/shacl#`, and `sh:conforms false`. The command line exits with 1 when there is a violation, otherwise 4 when a focus node is undetermined, and 0 when the data conforms.
+`validateSchema` returns `undetermined : List (Term × Nat)` beside `results`. The report conforms only when both are empty. In Turtle, each pair is written as `[] a lrsh:UndeterminedResult ; sh:focusNode x ; sh:sourceShape s`, with `lrsh:` = `https://volland.github.io/rdf-lean/ns/shacl#`, and `sh:conforms false`. The command line exits with 0 when the data conforms and with 1 otherwise, for a violation and for an undetermined focus node alike. The report node gives the reason: `lrsh:reason "violation"` when there is a `sh:ValidationResult`, otherwise `lrsh:reason "undetermined"`.
+
+- **Alternative rejected:** a new exit code 4 for "undetermined". `LeanRDF.Check.Verdict.exitCode` fixes 4 as `inconsistent`, and [[decisions#One verdict vocabulary for every tool]] fixes the codes for every LeanRDF tool. `leanrdf-shacl` does not import `Verdict`, but it already uses 3 for an input error as the vocabulary does, and an agent that read exit 4 from it would take the data for inconsistent. Exit 1 already means "does not conform" in `leanrdf-shacl` and "rejected" in `leanrdf-gate`; neither proves conformance, which is true of an undetermined node too.
 
 - **Alternative rejected:** report an undetermined node as a `sh:ValidationResult`. `validateSchema_sound` would then be false, since no component is known to fail.
 - **Alternative rejected:** treat undetermined as conforming. "Conforms" would then no longer be a theorem.
-- **Reason:** each outcome stays a theorem: conforms, violates, undetermined. Motivated by [[decisions#SHACL Core with a validator proven against its semantics]].
+- **Reason:** each outcome stays a theorem: conforms, violates, undetermined. Motivated by [[decisions#SHACL Core with a validator proven against its semantics]] and, for the exit code, by [[decisions#One verdict vocabulary for every tool]].
 
 ### The gate rejects undetermined focus nodes
 
@@ -131,7 +142,7 @@ theorem violationR_ofShapes : ViolationR G (Schema.ofShapes S) r → Violation G
 ## Risks / Trade-offs
 
 - **Other validators differ on recursive graphs.** TopBraid, pySHACL and rudof each choose their own treatment. → The oxilite comparison records each difference in `tg.md`. The simplification states the chosen semantics.
-- **Proof effort.** Knaster–Tarski on `Assign`, the two monotonicity lemmas through every component (with `xone` reading both sides), and the equality of the finite iteration with `lfp` are new proofs. They are the bulk of the work. → `CompHoldsR` is defined by the same recursion as `CompHolds`, and `typing_ofShapes` is proven by induction on the tree, by showing that a non-recursive schema has a unique fixpoint.
+- **Proof effort.** Knaster–Tarski on `Assign`, the two monotonicity lemmas through every component (with each `xone` operand read from `V` in its own disjunct and from `W` in the others, and the qualified shapes and their siblings read with opposite polarities), and the equality of the finite iteration with `lfp` are new proofs. They are the bulk of the work. → `CompHoldsR` is defined by the same recursion as `CompHolds`, and `typing_ofShapes` is proven by induction on the tree, by showing that a non-recursive schema has a unique fixpoint.
 - **Cost.** In the worst case, the alternating fixpoint is quadratic in `|D| · |Σ|` operator applications. → On stratified schemas, the alternation takes at most one round per stratum. The non-recursive path `validate` stays available and is used by the policy package.
 - **The choice of orientation is ours.** Bogaerts and Jakubowski define the operator over conformance. We apply the same theory to the order-dual lattice, the violations. → The decision states it, and the scenarios fix the behaviour on the examples that distinguish the choices.
 

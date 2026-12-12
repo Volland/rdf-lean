@@ -27,7 +27,7 @@
 - **THEN** `findInstance_none` gives that no mapping of the query's blank nodes puts every query triple in the closure
 
 ### Requirement: Decision function
-`decideEntailment r g q` for `r` in `simple`, `rdf` and `rdfs` SHALL return, in this order: `inconsistent` with a clash certificate (rdfs only), `proven` with a query certificate, `refuted` with a presentation built from the closure of `g` and `seeds r q`, or `unknown` with a reason. Each piece of evidence SHALL be accepted by the existing checker before it is returned. `decideRDFS` SHALL be `decideEntailment .rdfs`.
+`decideEntailment r g q` for `r` in `simple`, `rdf` and `rdfs` SHALL return, in this order: `inconsistent` with a clash certificate (rdf and rdfs), `proven` with a query certificate, `refuted` with a presentation built from the closure of `g` and `seeds r q`, or `unknown` with a reason. Each piece of evidence SHALL be accepted by the existing checker before it is returned. `decideRDFS` SHALL be `decideEntailment .rdfs`.
 
 #### Scenario: A missing type is refuted
 - **WHEN** `decideRDFS` runs on the pet ontology and the query `ex:tom rdf:type ex:Dog`
@@ -41,15 +41,19 @@
 - **WHEN** `decideRDFS` runs on a graph with `ex:a ex:p "￿"^^xsd:string` and any query
 - **THEN** it returns `inconsistent` with a certificate for `d-clash-string`
 
+#### Scenario: An ill-typed string is inconsistent under RDF
+- **WHEN** `decideEntailment .rdf` runs on a graph with `ex:a ex:p "a\u0000b"^^xsd:string` and any query
+- **THEN** it returns `inconsistent` with a certificate for `d-clash-string` that `checkClash RDFS.rdfRules rdfsClashRules` accepts
+
 #### Scenario: Seeds keep the container sort empty
 - **WHEN** `decideRDFS` runs on `rdfs:member rdfs:subPropertyOf ex:p .` and the query `_:a ex:p _:b`
 - **THEN** it returns `refuted`, and no triple of the presentation's table has the default `rdf:_n` sort as its property
 
 ### Requirement: Decision soundness
-`decideEntailment_proven` SHALL prove that `proven` implies `Entails r g q`, `decideEntailment_refuted` that `refuted` implies `¬ Entails r g q`, and `decideEntailment_inconsistent` that `inconsistent` implies that `g` has no RDFS model with well-typed strings. Each SHALL follow from the existing checkers' theorems, whose statements SHALL not change, and use no axiom beyond `propext`, `Classical.choice` and `Quot.sound`.
+`decideEntailment_proven` SHALL prove `proven` implies `Entails r g q`, `decideEntailment_refuted` `refuted` implies `¬ Entails r g q`, and `decideEntailment_inconsistent` `inconsistent` implies `g` has no RDF or RDFS model, through `checkClash_sound_rdfs` and the new `checkClash_sound_rdf`; then `g` entails every query. The checkers' theorems SHALL keep their statements. All SHALL be axiom-clean.
 
 #### Scenario: Soundness theorems are axiom-clean
-- **WHEN** the axioms of `decideEntailment_proven`, `decideEntailment_refuted` and `decideEntailment_inconsistent` are printed
+- **WHEN** the axioms of `decideEntailment_proven`, `decideEntailment_refuted`, `decideEntailment_inconsistent`, `decideEntailment_inconsistent_entails` and `checkClash_sound_rdf` are printed
 - **THEN** they are among `propext`, `Classical.choice` and `Quot.sound`
 
 #### Scenario: A refutation is a theorem about the example
@@ -64,8 +68,8 @@
 - **THEN** it is `false` and the report names D2
 
 #### Scenario: An unanchored blank node leaves the fragment
-- **WHEN** `fragment? .rdfs` runs on the empty graph and the query `_:b rdf:type xsd:string`
-- **THEN** it is `false` and the report names D9, although the query is entailed
+- **WHEN** `fragment? .rdfs` runs on the empty graph and the query `_:b rdf:type rdf:langString`
+- **THEN** it is `false` and the report names D9, although the query is entailed (as is `_:b rdf:type xsd:string`, through `strVal_lex_some`)
 
 #### Scenario: The pet ontology is in the fragment
 - **WHEN** `fragment? .rdfs` runs on the pet ontology and the query `ex:bob ex:hasPet _:x . _:x rdf:type ex:Animal .`
@@ -76,10 +80,10 @@
 - **THEN** it returns `proven`, and the report says that the input is outside the fragment
 
 ### Requirement: Decision completeness
-`decideEntailment_complete` SHALL prove that on the fragment `decideEntailment r g q` is never `unknown`. `entails_iff_proven` SHALL prove, for `simple` and `rdf` on the fragment, that entailment holds exactly when the outcome is `proven`. `rdfsEntails_iff_proven` SHALL prove the same for `rdfs`, given an RDFS model of `g` with well-typed strings. The theorems SHALL use no axiom beyond `propext`, `Classical.choice` and `Quot.sound`.
+`decideEntailment_complete` SHALL prove that on the fragment `decideEntailment r g q` is never `unknown`. `entails_iff_proven` SHALL prove, for each of `simple`, `rdf` and `rdfs` on the fragment, that entailment holds exactly when the outcome is `proven` or `inconsistent`. The theorems SHALL use no axiom beyond `propext`, `Classical.choice` and `Quot.sound`.
 
 #### Scenario: Completeness theorems are axiom-clean
-- **WHEN** the axioms of `decideEntailment_complete`, `entails_iff_proven`, `rdfsEntails_iff_proven`, `seeds_conservative`, `build_accepted_conditions` and `build_queryFails` are printed
+- **WHEN** the axioms of `decideEntailment_complete`, `entails_iff_proven`, `seeds_conservative`, `build_accepted_conditions` and `build_queryFails` are printed
 - **THEN** they are among `propext`, `Classical.choice` and `Quot.sound`
 
 #### Scenario: Generated inputs in the fragment are decided

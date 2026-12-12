@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Datatype clash
-`DInterp` SHALL state that `strVal s = none` whenever `s` is not in the lexical space of `xsd:string` (a code point outside XML 1.1 `Char`). `Xsd.isStringLexical` SHALL decide that lexical space, and the clash rule `dClashString` (`?s ?p ?o` with the guard `illTypedString ?o`) SHALL be proven sound under `RDFSClashCore`, which every RDFS interpretation satisfies.
+`DInterp` SHALL state that `strVal s = none` whenever `s` is not in the lexical space of `xsd:string` (a code point outside XML 1.1 `Char`), and that `strVal s` is defined otherwise. `Xsd.isStringLexical` SHALL decide that lexical space, and the clash rule `dClashString` (`?s ?p ?o` with the guard `illTypedString ?o`) SHALL be proven sound under `RDFSClashCore`, which every RDFS interpretation satisfies.
 
 #### Scenario: An ill-typed string literal clashes
 - **WHEN** the graph `ex:a ex:p "a\u0000b"^^xsd:string .` is checked with a clash certificate using `dClashString`

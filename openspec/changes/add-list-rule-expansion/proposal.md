@@ -19,7 +19,7 @@ The core already has a precedent for a finite derivation side over an infinite f
 - The Elpi side (saturation, certification, clash search, `leanrdf-classify`, the demo and the oxilite bridge) builds its program from `rulesFor g`.
 
 **Compatibility.** Every definition and theorem exported today keeps its name and statement: `owlRules`, `owlRLRules`, `owlRLDerivationRules`, `owlELRules`, `elRules`, `owlClashRules`, `prpSpo2Two`, `prpSpo2Three`, the ten EL rules, `Build.v`, `Build.c`, `Build.ty`, `Build.T`, `Build.R`, `Build.K`, `Build.int2`, `Build.int3`, `Build.ex`, `Build.sub`, `owlRules_sound`, `Derives.owl_sound`, `Derives.owl_sound_graph`, `checkClash_sound_owl`, `checkClash_sound_el`. Two things change for users:
-- `OWLConds` has seven more fields, so code that *builds* an `OWLConds` value must supply them. Code that only uses one is unaffected. `Graph.OWLEntails` relates more graphs, never fewer.
+- `OWLConds` has seven more fields, so code that *builds* an `OWLConds` value must supply them; this includes the 0.7.0 contributors' downstream PROV-O code. Code that only uses one is unaffected. `Graph.OWLEntails` relates more graphs, never fewer. The release that ships this change says so in its notes, as 0.7.0 did for `propertyChain`. To ease migration, `OWLConds.Base` (new) has exactly the 0.7.0 fields, and `OWLConds.ofNoLists` (new) builds an `OWLConds` from a `Base` and a proof that `owl:unionOf`, `owl:oneOf`, `owl:hasKey`, `owl:members` and `owl:distinctMembers` have empty extensions.
 - Version-2 `owl` and `el` certificates carry a rules digest that no longer matches. They are rejected with `envelope: rules digest mismatch` and are re-bound with `--emit-envelope`, as [[decisions#Rules digest from a canonical rendering]] foresees for any rule change. Their proof DAGs are still accepted: no static rule changed name or body.
 
 ## Capabilities
@@ -37,11 +37,11 @@ None.
 
 ## Impact
 
-**Roadmap:** Ontology/verification track, item O2. It depends on no other change of the track. `complete-owl-conditions` (O3) proves `OWLCondsFull → OWLConds`; whichever of the two is archived second extends that proof to the fields added here.
+**Roadmap:** Ontology/verification track, item O2. It depends on no other change of the track. `complete-owl-conditions` (O3) proves `OWLCondsFull.toOWLConds`. If O3 is archived first, this change extends that proof to its seven fields (task 1.4), each the "only if" half of a row O3 already transcribes. If this change is archived first, O3 covers the seven fields from the start (its task 3.1). No field or row changes in either order.
 
 **Code:**
-- `owl/LeanRDFOwl/Vocab.lean` (new IRIs), `Lists.lean` (list pattern lemmas), `Semantics.lean` (seven fields);
-- new `LeanRDF/Entailment/Template.lean` (`Selection`, `ListTemplate`, `ListClashTemplate`, `idxVar`, `listPats`, `instance`, `render`), beside `Rule`;
+- `owl/LeanRDFOwl/Vocab.lean` (new IRIs), `Lists.lean` (list pattern lemmas), `Semantics.lean` (seven fields, `OWLConds.Base`, `NoListVocab`, `OWLConds.ofNoLists`); `owl/LeanRDFOwl/FullImplies.lean` if `complete-owl-conditions` is archived first;
+- new `LeanRDF/Entailment/Template.lean` (`Selection`, `ListTemplate`, `ListClashTemplate`, `idxVar`, `ivar`, `listPats`, `instance`, `render`), beside `Rule`;
 - new `owl/LeanRDFOwl/Templates.lean` (the fourteen templates, `listLengths`, `listRules`, `elListRules`, `listClashRules`, `owlRulesFor`, `owlELRulesFor`, `owlClashRulesFor`);
 - new `owl/LeanRDFOwl/TemplateSoundness.lean`;
 - `LeanRDF/Cert/Envelope.lean` (`rulesDigestWith`; `rulesDigest` unchanged);

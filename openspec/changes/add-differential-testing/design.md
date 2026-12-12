@@ -18,7 +18,7 @@
 - Proving the parsers. That is a larger change.
 - Fuzzing the proven parts (the checkers, the SPARQL evaluator, the SHACL validator) for soundness. Their soundness is a theorem. The certificate mutation tests target the unproven parts: the JSON reader, the envelope, the command line.
 - Coverage-guided fuzzing (AFL, libFuzzer). Lean has no instrumentation for it.
-- RDF/XML and `FROM` clauses, until `complete-sparql-datasets` (V6) adds them.
+- RDF/XML, until `add-rdf-xml` (V6a) adds it, and `FROM` clauses, until `complete-sparql-datasets` (V6b) adds them.
 
 ## Decisions
 

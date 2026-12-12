@@ -1,6 +1,6 @@
 ## 1. Measure first
 
-- [ ] 1.1 In a scratch test, time `decide +kernel` on a list copy of `checkQuery` for generated `rdfs11` chains of 4 to 128 nodes under `rdfsRules`, `owlRules` and `owlELRules`; record the times, fix the bounds of `Certificate.isSmallK`, and write them into the decision *Small certificates by fixed bounds*
+- [ ] 1.1 In a scratch test, time `decide +kernel` on a list copy of `checkQuery` for generated `rdfs11` chains of 4 to 128 nodes under `rdfsRules`, `owlRules` and `owlELRules`; also confirm that `String` equality in the `stringLiteral`, `langLiteral` and `dirLangLiteral` guards reduces under `decide +kernel` (if not, make `Guard.kernelSafe` false for all guards); record the times, fix the bounds of `Certificate.isSmallK`, and write them into the decision *Small certificates by fixed bounds*
 - [ ] 1.2 Confirm that `decide +kernel` on the kernel checker of 1.1 depends only on `propext`, `Classical.choice` and `Quot.sound`; record the observation in the constraint *String slicing is opaque to the kernel* together with the stuck `containerIndex?` and `Xsd.isStringLexical` cases
 
 ## 2. Kernel checker

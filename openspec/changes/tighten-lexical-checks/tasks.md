@@ -1,7 +1,7 @@
 ## 1. Ill-typed strings in the semantics
 
 - [ ] 1.1 Move `Xsd.isXmlChar` and `Xsd.isStringLexical` from `LeanRDF/Entailment/Rule.lean` to `LeanRDF/Core/Literal.lean`, same names; check that every importer still builds
-- [ ] 1.2 `LeanRDF/Semantics/Interpretation.lean`: the field `strVal_lex` on `DInterp`; update the `@tg: implements:: [[openspec:rdf-semantics#D-interpretations]]` annotation's doc comment to say where `strVal` is undefined
+- [ ] 1.2 `LeanRDF/Semantics/Interpretation.lean`: the fields `strVal_lex` and `strVal_lex_some` on `DInterp` and the theorem `DInterp.strVal_isSome_iff`; update the doc comment under the `@tg: implements:: [[openspec:rdf-semantics#D-interpretations]]` annotation to say that `strVal` is defined exactly on the lexical space
 - [ ] 1.3 `LeanRDF/Entailment/Clash.lean`: the theorem `DInterp.isWellTyped`; update the doc comment of `SimpleInterp.WellTypedStrings` and remove its `-- SIMPLIFICATION:` comment; annotate `dClashString` with `@tg: implements:: [[openspec:inconsistency#Datatype clash]]` (keep the existing annotation)
 - [ ] 1.4 `LeanRDF/Cert/Clash.lean`: restate `checkClash_sound_rdfs` as `¬ ∃ I : DInterp, I.IsRDFS ∧ I.Satisfies g`, proven with `I.isWellTyped`; annotate with `@tg: implements:: [[openspec:inconsistency#Clash checker soundness]]`
 - [ ] 1.5 `check/LeanRDFCheck/Regime.lean`: `Regime.Inconsistent .rdfs` without `IsWellTyped`; re-prove the regime clash theorem; `Tests/Cert/Clash.lean`: restate `bad_unsat`
@@ -9,10 +9,10 @@
 ## 2. Models
 
 - [ ] 2.1 `LeanRDF/Model/Presentation.lean`: `litNormal` false for ill-typed strings; restate `kind_string_iff` with `Xsd.isStringLexical s = true`
-- [ ] 2.2 `LeanRDF/Model/Interp.lean`: `IL` and `sden` undefined on ill-typed strings, `strVal` partial in `dinterp`, `strVal_lex` proven; re-prove `holds_iff`, `sden_some`; `LeanRDF/Model/Index.lean`: `sortOfLitX`, `sdenX` and their `_eq` lemmas; annotate `interp` with `@tg: implements:: [[openspec:countermodels#Presentation interpretations]]` (keep the existing annotation)
+- [ ] 2.2 `LeanRDF/Model/Interp.lean`: `IL` and `sden` undefined on ill-typed strings, `strVal` in `dinterp` defined exactly on lexical strings, `strVal_lex` and `strVal_lex_some` proven; re-prove `holds_iff`, `sden_some`; `LeanRDF/Model/Index.lean`: `sortOfLitX`, `sdenX` and their `_eq` lemmas; annotate `interp` with `@tg: implements:: [[openspec:countermodels#Presentation interpretations]]` (keep the existing annotation)
 - [ ] 2.3 `LeanRDF/Model/Lift.lean` and `LeanRDF/Model/Check.lean`: re-prove `isRDF_of`, `isRDFS_of` and the four countermodel theorems with unchanged statements
-- [ ] 2.4 `Tests/Semantics/SmallModel.lean`: `IL` undefined and `strVal` partial on ill-typed strings, `Ty x xsd.string` restricted to lexical strings; re-prove every model theorem in `Tests/Semantics/` without `native_decide`
-- [ ] 2.5 `owl/OwlTests/Model.lean`: re-prove `isRDFS`, `conds`, `isOWL`, `sample_model` and the clash-vocabulary models on the updated small model
+- [ ] 2.4 `Tests/Semantics/SmallModel.lean`: `IL` undefined on ill-typed strings, `strVal` defined exactly on lexical strings, `strVal_lex` and `strVal_lex_some` proven, `Ty x xsd.string` restricted to lexical strings; re-prove every model theorem in `Tests/Semantics/` without `native_decide`
+- [ ] 2.5 `owl/OwlTests/Model.lean`: re-prove `isRDFS`, `conds`, `isOWL`, `sample_model` and the clash-vocabulary models on the updated small model, with both new `DInterp` fields
 
 ## 3. IRIs and language tags
 
@@ -24,12 +24,12 @@
 
 ## 4. Tests
 
-- [ ] 4.1 `Tests/Semantics/Basics.lean`: a test for `D-interpretations#Ill-typed strings have no value` with `@tg: verifies:: [[openspec:rdf-semantics#D-interpretations#Ill-typed strings have no value]]` directly above it
+- [ ] 4.1 `Tests/Semantics/Basics.lean`: tests for `D-interpretations#Ill-typed strings have no value` and `D-interpretations#Well-typed strings always denote`, each with its `@tg: verifies:: [[openspec:rdf-semantics#D-interpretations#<Scenario>]]` directly above it
 - [ ] 4.2 `Tests/Cert/Clash.lean`: tests for `Datatype clash#Every RDFS interpretation is a clash interpretation` and `Clash checker soundness#The RDFS clash theorem has no extra assumption`, each with its `@tg: verifies::` annotation; the existing scenario annotations stay
-- [ ] 4.3 `Tests/Model/Countermodels.lean`: a test for `Presentation interpretations#A graph with an ill-typed string has no countermodel` with its `@tg: verifies::` annotation
+- [ ] 4.3 `Tests/Model/Countermodels.lean`: tests for `Presentation interpretations#A graph with an ill-typed string has no countermodel` and `Presentation interpretations#Presentation string values follow the lexical space`, each with its `@tg: verifies::` annotation
 - [ ] 4.4 New `Tests/Core/Rfc3987.lean` and `Tests/Core/Bcp47.lean`: one test per scenario of `IRI conformance` and `Language tag conformance`, plus the examples of RFC 3986 §1.1.2 and RFC 3987 §3.1 and the BCP 47 Appendix A examples, each scenario test with `@tg: verifies:: [[openspec:rdf-core#<Requirement>#<Scenario>]]` directly above it
 - [ ] 4.5 `Tests/NTriples/Robust.lean` and `Tests/Turtle/Robust.lean`: one test per scenario of the two parser requirements, each with its `@tg: verifies::` annotation; the W3C runners (`Tests/NTriples/W3C.lean`, `W3C12.lean`, `Tests/Turtle/W3C.lean`, `W3C12.lean`, `Tests/Datasets/W3C.lean`) annotated with the `The W3C suites still pass` and `The W3C Turtle and TriG suites still pass` scenarios
-- [ ] 4.6 `Tests/Core/Axioms.lean`: pin the axioms of `DInterp.isWellTyped`, `checkClash_sound_rdfs` and `Bcp47.isWellFormed_iff`; annotate the `Bcp47.isWellFormed_iff` pin with `@tg: verifies:: [[openspec:rdf-core#Language tag conformance#The decider agrees with the grammar]]`
+- [ ] 4.6 `Tests/Core/Axioms.lean`: pin the axioms of `DInterp.isWellTyped`, `DInterp.strVal_isSome_iff`, `checkClash_sound_rdfs` and `Bcp47.isWellFormed_iff`; annotate the `Bcp47.isWellFormed_iff` pin with `@tg: verifies:: [[openspec:rdf-core#Language tag conformance#The decider agrees with the grammar]]`
 - [ ] 4.7 Time parsing of the largest W3C files and the benchmark data before and after, and record the numbers
 
 ## 5. Docs and tg.md

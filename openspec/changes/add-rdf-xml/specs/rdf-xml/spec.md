@@ -35,15 +35,35 @@
 - **THEN** the document's `_:genid1` is kept, and the anonymous node gets another label
 
 ### Requirement: RDF 1.2 additions to RDF XML
-`RdfXml.parse` SHALL read the RDF 1.2 additions to RDF/XML: triple terms as objects, reifiers given by `rdf:annotation` or `rdf:annotationNodeID` on a property element, language-tagged literals with a base direction from `its:dir`, and the version announcement, read as a hint. Every RDF 1.1 RDF/XML document SHALL give the same graph as without these additions.
+`RdfXml.parse` SHALL read the RDF 1.2 XML Syntax productions: `rdf:parseType="Triple"` giving a triple term, `rdf:annotation` and `rdf:annotationNodeID` giving a reifier, and `its:dir` giving a base direction. It SHALL read them only under an in-scope `rdf:version`: `its:dir` from `1.2-basic`, the others from `1.2`. Without an announcement, or under `1.1`, it SHALL read the document by the RDF 1.1 grammar.
 
 #### Scenario: An annotated property element
-- **WHEN** a property element `ex:p` with `rdf:resource="http://example.org/b"` and `rdf:annotationNodeID="r"` is parsed on subject `ex:a`
+- **WHEN** under `rdf:version="1.2"`, a property element `ex:p` with `rdf:resource="http://example.org/b"` and `rdf:annotationNodeID="r"` is parsed on subject `ex:a`
 - **THEN** the graph has `ex:a ex:p ex:b` and `_:r rdf:reifies <<( ex:a ex:p ex:b )>>`
 
+#### Scenario: An IRI reifier
+- **WHEN** under `rdf:version="1.2"`, the same property element carries `rdf:annotation="http://example.org/r"` instead
+- **THEN** the graph has `ex:a ex:p ex:b` and `ex:r rdf:reifies <<( ex:a ex:p ex:b )>>`
+
+#### Scenario: A triple term from parseType Triple
+- **WHEN** under `rdf:version="1.2"`, `<ex:p rdf:parseType="Triple"><rdf:Description rdf:about="http://example.org/s"><ex:q rdf:resource="http://example.org/o"/></rdf:Description></ex:p>` is parsed on subject `ex:a`
+- **THEN** the graph is exactly `ex:a ex:p <<( ex:s ex:q ex:o )>>`, and `ex:s ex:q ex:o` is not asserted
+
+#### Scenario: parseType Triple must hold one triple
+- **WHEN** under `rdf:version="1.2"`, an `rdf:parseType="Triple"` element whose content gives two triples is parsed
+- **THEN** the result is a `ParseError`
+
 #### Scenario: A directional literal
-- **WHEN** `<ex:p xml:lang="ar" its:dir="rtl">مرحبا</ex:p>` is parsed
+- **WHEN** under `rdf:version="1.2"` and `its:version="2.0"`, `<ex:p xml:lang="ar" its:dir="rtl">مرحبا</ex:p>` is parsed
 - **THEN** the object is a directional language-tagged string with tag `ar` and direction `rtl`
+
+#### Scenario: Without an announcement the RDF 1.1 grammar applies
+- **WHEN** the `parseType="Triple"` element above is parsed with no `rdf:version` in scope
+- **THEN** it is read as RDF 1.1 reads an unknown parse type, as `rdf:parseType="Literal"`, and the object is an XML literal
+
+#### Scenario: RDF 1.1 documents are unchanged
+- **WHEN** a document of the RDF 1.1 RDF/XML suite, which has no `rdf:version`, is parsed
+- **THEN** the graph is the one the RDF 1.1 grammar gives
 
 ### Requirement: RDF XML W3C conformance
 `lake test` SHALL run the W3C RDF 1.1 and RDF 1.2 RDF/XML suites vendored in `Tests/data/rdf-xml/` and `Tests/data/rdf12-rdf-xml/`: every positive test SHALL give a graph isomorphic to its expected N-Triples, and every negative test SHALL be rejected, unless a skip list names it with the reason `xml-c14n`. A listed test that passes SHALL fail the run.

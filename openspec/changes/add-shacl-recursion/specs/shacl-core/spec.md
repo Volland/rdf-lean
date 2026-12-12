@@ -12,7 +12,7 @@
 - **THEN** reading returns an error naming the literal
 
 ### Requirement: Shape reference polarity
-Each shape reference SHALL have a polarity: positive in `sh:node`, `sh:property`, `sh:and`, `sh:or` and a qualified shape under `sh:qualifiedMinCount`; negative in `sh:not`, a qualified shape under `sh:qualifiedMaxCount` and disjoint sibling shapes; both in `sh:xone`. `Schema.Stratified` SHALL hold when no cycle of references passes through a negative one, and `stratify?` SHALL decide it, proven by `stratify?_sound` and `stratify?_complete`.
+Each occurrence of a shape reference SHALL have a polarity: positive in `sh:node`, `sh:property`, `sh:and`, `sh:or`, the shape under `sh:qualifiedMinCount` and the siblings under `sh:qualifiedMaxCount`; negative in `sh:not`, the shape under `sh:qualifiedMaxCount` and the siblings under `sh:qualifiedMinCount`; mixed in `sh:xone`. `Schema.Stratified` SHALL hold when no cycle passes a negative or mixed edge; `stratify?` SHALL decide it (`stratify?_sound`, `stratify?_complete`).
 
 #### Scenario: Positive recursion is stratified
 - **WHEN** `ex:PersonShape sh:property [ sh:path ex:knows ; sh:node ex:PersonShape ]` is read
@@ -21,6 +21,14 @@ Each shape reference SHALL have a polarity: positive in `sh:node`, `sh:property`
 #### Scenario: Recursion through negation is not stratified
 - **WHEN** `ex:S sh:not ex:S` is read
 - **THEN** `stratify?` returns `none`
+
+#### Scenario: Siblings under a qualified maximum are positive
+- **WHEN** `ex:S` has two property shapes on `ex:p` with `sh:qualifiedValueShapesDisjoint true`, one with `sh:qualifiedValueShape ex:Q ; sh:qualifiedMaxCount 1`, the other with `sh:qualifiedValueShape ex:S ; sh:qualifiedMinCount 0`
+- **THEN** both references to `ex:S` are positive, the references to `ex:Q` are negative, and `stratify?` returns a stratification
+
+#### Scenario: Recursion through xone is not stratified
+- **WHEN** `ex:S sh:xone ( ex:S ex:T )` is read
+- **THEN** the reference to `ex:S` gets a positive and a negative edge, and `stratify?` returns `none`
 
 ### Requirement: Recursive shape semantics
 `Shacl.Typing G Σ x i` SHALL give `conforms`, `violates` or `undetermined`: the well-founded fixpoint, by approximation fixpoint theory, of the schema's violation operator `violOp`, which SHALL be proven monotone in positive and antitone in negative references (`violOp_mono`, `violOp_anti`). `SchemaConforms G Σ` SHALL hold when every focus node of every shape conforms.
@@ -81,7 +89,7 @@ It SHALL be proven that on `Schema.ofShapes S` the typing is two-valued and equa
 - **THEN** the run fails, naming the reason as not allowed
 
 ### Requirement: SHACL command line and oxilite comparison
-`lake exe leanrdf-shacl validate --data DATA --shapes SHAPES` SHALL read the shapes with `readSchema`, validate with `validateSchema`, print the report in Turtle with each undetermined focus node as an `lrsh:UndeterminedResult`, and exit with 0 when the data conforms, 1 on a violation, 4 when no violation but an undetermined node is found, and 3 on an input error. Recorded oxilite results SHALL agree with LeanRDF's, or each difference SHALL be recorded in `tg.md`.
+`lake exe leanrdf-shacl validate --data DATA --shapes SHAPES` SHALL read the shapes with `readSchema`, validate with `validateSchema`, print the report in Turtle with each undetermined focus node as an `lrsh:UndeterminedResult`, and exit with 0 when the data conforms, 1 on a violation or an undetermined node, with `lrsh:reason` saying which, and 3 on an input error. Recorded oxilite results SHALL agree with LeanRDF's, or each difference SHALL be recorded in `tg.md`.
 
 #### Scenario: Validate from the command line
 - **WHEN** the sample data with one missing name is validated
@@ -89,7 +97,7 @@ It SHALL be proven that on `Schema.ofShapes S` the typing is two-valued and equa
 
 #### Scenario: Undetermined from the command line
 - **WHEN** data with `ex:a` is validated against `ex:S sh:targetNode ex:a ; sh:not ex:S`
-- **THEN** the report has `sh:conforms false`, no `sh:ValidationResult`, one `lrsh:UndeterminedResult` for `ex:a`, and the exit code is 4
+- **THEN** the report has `sh:conforms false`, `lrsh:reason "undetermined"`, no `sh:ValidationResult`, one `lrsh:UndeterminedResult` for `ex:a`, and the exit code is 1
 
 #### Scenario: Agreement with oxilite
 - **WHEN** the recorded oxilite results are compared with LeanRDF's reports

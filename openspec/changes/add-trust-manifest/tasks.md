@@ -1,7 +1,7 @@
 ## 1. Package and theorem list
 
 - [ ] 1.1 `trust/lakefile.lean` (`leanrdf-trust`, the current version; requires `leanrdf` from `..`, `leanrdf-owl`, `leanrdf-sparql`, `leanrdf-shacl`, `leanrdf-statements`, `leanrdf-check` and `leanrdf-gate` by path; lib `LeanRDFTrust`, tests `TrustTests`, `lean_exe leanrdf-trust`), `lean-toolchain`, `lake-manifest.json`; add `trust/` to `scripts/toolchain.sh`
-- [ ] 1.2 A spike: import `LeanRDF` and `Tests` with `Lean.importModules`, run `Lean.collectAxioms` on `LeanRDF.Cert.checkQuery_sound` and on one `native_decide` test theorem, and compare with their pins; record the auxiliary axiom name in the constraint *native_decide adds an axiom per use*
+- [ ] 1.2 A spike: import `LeanRDF` and `Tests` with `Lean.importModules`, run `Lean.collectAxioms` on `LeanRDF.Cert.checkQuery_sound` and on one `native_decide` test theorem, and compare with their pins; include a theorem of a Lean module whose proof is not exposed (for example in `LeanRDFOwl`), to confirm that `collectAxioms` sees the axioms of imported non-exposed proofs on 4.37 (if not, the manifest builds from a `#print axioms` run inside each package instead); record the auxiliary axiom name in the constraint *native_decide adds an axiom per use*
 - [ ] 1.3 `trust/theorems.json` with the theorems of the design, their claims and requirements; `LeanRDFTrust/Theorems.lean` reads it and checks that every name resolves; annotate with `@tg: implements:: [[openspec:trust-manifest#Main theorem list]]`
 
 ## 2. Generator

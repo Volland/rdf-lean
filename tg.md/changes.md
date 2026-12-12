@@ -247,9 +247,37 @@ Capabilities `policy-decisions` and `release`. Depends on [[changes#add-proof-ca
 
 ## add-d-entailment
 
-O1 (roadmap F8): five XSD datatypes recognized in the semantics through `LeanRDF.Xsd` values, with D-entailment over a chosen datatype set. Ontology and verification track, proposed on 2026-12-12; see `docs/ROADMAP.md` §8.
+O1a (roadmap F8): five XSD datatypes recognized in the semantics: `XsdInterp ds`, entailment over a chosen datatype set, and value normalization. Ontology and verification track, proposed on 2026-12-12; see `docs/ROADMAP.md` §8.
 
-Capabilities `xsd-values`, `rdf-semantics`, `rdfs-entailment`, `certificates`, `inconsistency`, `countermodels` and `certificate-check`.
+Ill-typed `xsd:string` literals have no value, so XSD interpretations over `xsd:string` exist.
+
+Capabilities `xsd-values` and `rdf-semantics`.
+
+- status:: proposed
+
+## add-datatype-rules
+
+O1b: datatype rules over recognized datatypes, GrdfD1 in every position inside `rdfsRulesOver`, checking modulo values, ill-typed literal clashes and `--datatypes`. Ontology and verification track, proposed on 2026-12-12; see `docs/ROADMAP.md` §8.
+
+`rdfsRules` and its digest are unchanged.
+
+Capabilities `rdfs-entailment`, `certificates`, `inconsistency` and `certificate-check`. Depends on [[changes#add-d-entailment]].
+
+- status:: proposed
+
+## add-value-comparison-guards
+
+O1d: comparison guards over exact XSD values in rules, for the numeric and temporal conditions of policy decisions (F9). Ontology and verification track, proposed on 2026-12-12; see `docs/ROADMAP.md` §8.
+
+Capabilities `xsd-values` and `rdfs-entailment`. Depends on [[changes#add-datatype-rules]].
+
+- status:: proposed
+
+## add-datatype-countermodels
+
+O1c: countermodels over recognized datatypes, so that REFUTED can be stated over a chosen `ds`. Ontology and verification track, proposed on 2026-12-12; see `docs/ROADMAP.md` §8.
+
+Capabilities `countermodels` and `certificate-check`. Depends on [[changes#add-datatype-rules]], [[changes#add-triple-term-sorts]] and [[changes#add-rdfs-decision-procedure]].
 
 - status:: proposed
 
@@ -333,11 +361,19 @@ Capabilities `differential-testing`.
 
 - status:: proposed
 
+## add-rdf-xml
+
+V6a: an RDF/XML reader in the core on its own XML reader, checked on the W3C RDF/XML suites; the W3C SPARQL skip list becomes empty. Ontology and verification track, proposed on 2026-12-12; see `docs/ROADMAP.md` §8.
+
+Capabilities `rdf-xml` and `sparql-syntax`.
+
+- status:: proposed
+
 ## complete-sparql-datasets
 
-V6: SPARQL `FROM` and `FROM NAMED` with a proven query dataset, and an RDF/XML reader in the core. Ontology and verification track, proposed on 2026-12-12; see `docs/ROADMAP.md` §8.
+V6b: SPARQL `FROM` and `FROM NAMED` with a proven query dataset, loaded from the store or from files. Ontology and verification track, proposed on 2026-12-12; see `docs/ROADMAP.md` §8.
 
-Capabilities `rdf-xml`, `sparql-algebra` and `sparql-syntax`.
+Capabilities `sparql-algebra` and `sparql-syntax`. Depends on [[changes#add-rdf-xml]].
 
 - status:: proposed
 

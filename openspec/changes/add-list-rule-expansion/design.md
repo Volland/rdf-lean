@@ -33,16 +33,21 @@ A `ListTemplate` is data, defined in the core beside `Rule` (`LeanRDF/Entailment
 inductive Selection where | whole | each | pair
 structure ListTemplate where
   name   : String              -- "prp-spo2", "cls-int2", ...
+  node   : String := "l"        -- base name of the list-node variables
+  elem   : String := "e"        -- base name of the element variables
+  sep    : String := "#"        -- separator in indexed names: x ++ sep ++ toString k
   fixed  : List TPat            -- e.g. ?c owl:intersectionOf ?l#1
   member : List TPat            -- per member k, over indexed variables
   link   : List TPat := []      -- per step k → k+1 (the chain of prp-spo2)
   head   : TPat                 -- may use ?e#i, ?e#j for each / pair
   sel    : Selection
 structure ListClashTemplate where
-  name : String; fixed : List TPat; member : List TPat; sel : Selection
+  name : String; node : String := "l"; elem : String := "e"
+  sep : String := "#"
+  fixed : List TPat; member : List TPat; sel : Selection
 ```
 
-Indexed variables are written `x#k`. `idxVar x k` is new; names with `#` never occur in a static rule. For length `n`, `listPats "l" "e" n` is the list itself: `?l#k rdf:first ?e#k` and `?l#k rdf:rest ?l#(k+1)` for `k < n`, and `?l#n rdf:rest rdf:nil`. `ListTemplate.instance t n s` is the `Rule` with body `t.fixed ++ listPats "l" "e" n ++ (member patterns for k = 1..n) ++ (link patterns)`, with the head's `i` (and `j`) replaced by the selection `s`. Its name is `name-n` for `whole`, `name-n-i` for `each` and `name-n-i-j` for `pair` (`i < j`).
+Indexed variables are spelled `t.ivar x k := x ++ t.sep ++ toString k` (new), so `x#k` by default; `idxVar x k` (new) is the default spelling, and names with `#` never occur in a static rule. The separator is a string, not a function, so `render` can print it and the digest names it. For length `n ≥ 1`, `listPats t n` is the list itself, node by node, each node's `rdf:first` before its `rdf:rest`: for `k = 1..n`, `?(ivar node k) rdf:first ?(ivar elem k)`, then `?(ivar node k) rdf:rest ?(ivar node (k+1))` when `k < n` and `?(ivar node n) rdf:rest rdf:nil` when `k = n`. With the defaults this is `?l#k rdf:first ?e#k` for every `k ≤ n`, `?l#k rdf:rest ?l#(k+1)` for `k < n`, and `?l#n rdf:rest rdf:nil`. `ListTemplate.instance t n s` is the `Rule` with body `t.fixed ++ listPats t n ++ (member patterns for k = 1..n) ++ (link patterns)`, no guards, and the head's `i` (and `j`) replaced by the selection `s`. Its name is `name-n` for `whole`, `name-n-i` for `each` and `name-n-i-j` for `pair` (`i < j`).
 
 The fourteen templates:
 
@@ -76,9 +81,9 @@ Soundness is proven per template, for all `n` and all selections, not per genera
 
 ```lean
 -- new
-theorem listPats_listOf {I A σ n} :
-  (∀ b ∈ listPats "l" "e" n, I.Holds A (b.apply σ)) →
-  ListOf I (den (σ (idxVar "l" 1))) ((List.range n).map fun k => den (σ (idxVar "e" (k+1))))
+theorem listPats_listOf {t I A σ n} :
+  (∀ b ∈ listPats t n, I.Holds A (b.apply σ)) →
+  ListOf I (den (σ (t.ivar t.node 1))) ((List.range n).map fun k => den (σ (t.ivar t.elem (k+1))))
 theorem chainPats_chain : ... → Chain I ps (den (σ (idxVar "u" 0))) (den (σ (idxVar "u" n)))
 theorem ListTemplate.instance_sound :
   ∀ t ∈ owlListTemplates ++ elListTemplates, ∀ n s, s ∈ t.selections n →
@@ -99,6 +104,18 @@ theorem listClashRules_sound : ∀ g, ∀ r ∈ listClashRules g, r.SoundIn OWLC
 - `allDisjointClasses`, `allDisjointProperties` (§5.10): members `cs` (`ps`) pairwise share no instance (pair);
 - `allDifferent`, `allDifferentDistinct` (§5.10): members by `owl:members` (`owl:distinctMembers`) are pairwise distinct.
 
+Downstream code that builds an `OWLConds` value must now supply the seven fields. Most such models do not interpret the list vocabulary at all, so a migration helper (new) gives the seven fields for free when the list-taking properties have empty extensions:
+
+```lean
+-- new
+structure NoListVocab (I : SimpleInterp) : Prop where
+  empty : ∀ p ∈ [unionOf, oneOf, hasKey, members, distinctMembers], ∀ x y, ¬ I.IEXT (I.IS p) x y
+theorem OWLConds.ofNoLists (h : OWLConds.Base I) (hn : NoListVocab I) : OWLConds I
+```
+
+`OWLConds.Base` (new) is a structure with exactly the fields of `OWLConds` in 0.7.0, so a 0.7.0 constructor `{ f₁ := …, … }` becomes `OWLConds.ofNoLists { f₁ := …, … } ⟨…⟩`. A model that does interpret the list vocabulary proves the fields directly or, once `complete-owl-conditions` is archived, through `OWLCondsFull.toOWLConds`. The vacuity model of `OwlTests/Model.lean` proves them directly, since it must interpret `owl:unionOf`.
+
+- **Alternative rejected:** a default value for each new field. A field of a `Prop` structure about `I` has no default proof.
 - **Alternative rejected:** proving each generated rule after generation, by `decide` in the checker. Soundness of a rule is a statement about all interpretations, not decidable.
 - **Reason:** the house rule [[decisions#Elpi finds, Lean checks]] keeps the generator out of the trusted base. Motivated by [[constraints#OWL 2 RDF-Based Semantics]] and [[decisions#OWL 2 RL as sound rules over a subset of the RDF-Based conditions]]: every new field is a consequence of the full semantics, so soundness carries over to full OWL 2 RDF-Based entailment. `complete-owl-conditions` makes that argument a theorem.
 
@@ -129,17 +146,17 @@ theorem checkClash_sound_elFor {g c} :
 
 ### Rules digest of a rule system
 
-`rulesDigestWith rs ts cs caps` (new) is the SHA-256 of:
+`rulesDigestWith rs ts caps` (new) is the SHA-256 of:
 1. one line per static rule, `Rule.render`, as today;
-2. one line per derivation template, `ListTemplate.render`: name, selection, fixed, member and link patterns, head, with indexed variables as `?x#k`, `?x#(k+1)`, `?e#i`, `?e#j`;
+2. one line per derivation template, `ListTemplate.render`: name, selection, `node`, `elem` and `sep`, fixed, member and link patterns, head, with indexed variables as `?x#k`, `?x#(k+1)`, `?e#i`, `?e#j`;
 3. a last line `caps: max-list-length=64 max-pair-list-length=16`.
 
-Lines 2 and 3 are written only when `ts` is not empty, so `rulesDigestWith rs [] = rulesDigest rs` and the digests of `simple`, `rdf` and `rdfs` do not change. The envelope's `rules.digest` for `owl` and `el` is checked against `Regime.digest r := rulesDigestWith r.rules r.templates r.caps`. It does not depend on the graph.
+Lines 2 and 3 are written only when `ts` is not empty, so `rulesDigestWith rs [] caps = rulesDigest rs` and the digests of `simple`, `rdf` and `rdfs` do not change. The envelope's `rules.digest` for `owl` and `el` is checked against `Regime.digest r := rulesDigestWith r.rules r.templates r.caps`. It does not depend on the graph.
 
 - **Alternative rejected:** `rulesDigest (r.rulesFor g)`, the digest of the expanded list. It is exact, but a regime would then have no published digest: the same rule system would have one digest per data graph, and comparing two certificates' rule systems would need their graphs.
 - **Reason:** the expanded list is a deterministic function of the graph and the rule system, and the envelope already binds the graph. Naming the system names everything a check used. Amends [[decisions#Rules digest from a canonical rendering]]; motivated by [[decisions#Regimes as a closed inductive with a soundness theorem]].
 
-Static clash rules are not in the digest today, and templated clash rules are not added. See Open Questions.
+Static clash rules are not in the digest today, and templated clash rules are not added, so the function takes no clash templates. A clash-template change is therefore invisible in the digest, as a static clash-rule change is today. See Open Questions.
 
 ### Static list rules stay
 
@@ -151,7 +168,11 @@ theorem prpSpo2T_instance_two   : prpSpo2T.instance 2 .whole = prpSpo2Two   := r
 theorem prpSpo2T_instance_three : prpSpo2T.instance 3 .whole = prpSpo2Three := rfl
 ```
 
-This needs `prpSpo2T` to use the names of the static rule (`l1`, `p1`, `u0`, …). `ListTemplate` therefore has a naming field `idx : String → Nat → String`, `idxVar` (`x#k`) by default; `prpSpo2T` sets it to `fun x k => x ++ toString k`, and its only fixed variable is `p`, so a separate lemma shows its names are disjoint. The EL static rules have names that the template scheme does not produce (`el-int-e1-3`), so they are not instances; they stay beside the template.
+This needs `prpSpo2T` to use the names of the static rule (`Rules.lean`): nodes `l1`, `l2`, …, elements `p1`, `p2`, … (not `e`), chain variables `u0`, `u1`, …, and the body order fixed pattern, then each node's `rdf:first` and `rdf:rest`, then the chain steps. So `prpSpo2T` sets `node := "l"`, `elem := "p"`, `sep := ""`, `fixed := [T (v "p") (c propertyChainAxiom) (v "l1")]`, `member := []`, and `link` the step `?u(k-1) ?pk ?uk`. Its only fixed variable is `p`, which no indexed name equals (every indexed name ends in a digit), so a separate lemma shows its names are disjoint. With these fields `prpSpo2T.instance 2 .whole` and `prpSpo2Two` have the same name, the same seven body patterns in the same order, the same head and no guards, so the equality is definitional; `rfl` needs the kernel to evaluate `toString` on small numerals, and if elaboration does not, the proof is `by simp [ListTemplate.instance, listPats]`. Either way it is an equality of `Rule` values, not an equality up to renaming of variables.
+
+The digest does not depend on this theorem. `rulesDigestWith` renders the static rules and the templates separately, so the static rules' lines are what they were in 0.7.0 whether or not the instances coincide. Had the claim been weakened to equality up to renaming, the digest would be the same; only the tests that the static rules are instances would change, and the generator would still skip `prp-spo2` at 2 and 3 by the static-cover table.
+
+The EL static rules have names that the template scheme does not produce (`el-int-e1-3`), so they are not instances; they stay beside the template.
 
 - **Alternative rejected:** remove the static rules and let the expansion produce them. `OwlTests/Module` and downstream packages ([[decisions#Core, OWL and SHACL libraries are Lean modules]], PR #10) prove `prpSpo2Two ∈ owlRules` and unfold its body.
 - **Reason:** no exported name or statement changes, so the 0.7.0 API stays. Motivated by [[decisions#Core, OWL and SHACL libraries are Lean modules]].
@@ -169,7 +190,8 @@ This needs `prpSpo2T` to use the names of the static rule (`l1`, `p1`, `u0`, …
 - **Proof effort.** `instance_sound` is a proof by induction over `n` about generated pattern lists, unlike today's proofs by unfolding a fixed rule. → `listPats_listOf` and `chainPats_chain` carry the induction once; each template proof then uses them. Exhaustive `#guard` tests check `instance` for `n ≤ 5` against hand-written bodies.
 - **Variable capture.** A template's fixed variable and an indexed variable must not coincide. → `idxVar_injective` and `idxVar_ne_fixed` (no `#` in fixed names, a `#` in every indexed name); `prpSpo2T` uses the static names and has its own disjointness lemma.
 - **Envelope break.** Every bound `owl` and `el` certificate is rejected for its rules digest until re-bound. → Stated in the release notes; `--emit-envelope` re-binds after a successful check; the corpus in `check/CheckTests/data/` is re-bound in this change.
-- **Conflict with `complete-owl-conditions`.** Both touch `OWLConds` users. → This change adds fields; O3 only adds requirements. Whichever lands second extends `OWLCondsFull.toOWLConds`.
+- **Conflict with `complete-owl-conditions`.** This change adds seven fields to `OWLConds`; O3 adds `OWLCondsFull` and `OWLCondsFull.toOWLConds` and changes no field of `OWLConds`. → If O3 is archived first, task 1.4 here adds one lemma per new field to `owl/LeanRDFOwl/FullImplies.lean` and extends `toOWLConds`; each field is the "only if" half of a row of `OWLCondsFull` (`Full.Boolean.unionOf`, `Full.Enumeration.oneOf`, `Full.Keys.hasKey`, the `owl:members` and `owl:distinctMembers` rows of `Full.NAry`), with the members' membership in `IC` or `IP` read from the row's right-hand side. If this change is archived first, O3's task 3.1 covers the seven fields.
+- **Downstream constructors of `OWLConds`.** Code that builds an `OWLConds` value, such as the 0.7.0 contributors' PROV-O work, fails to compile until it supplies seven fields, as it did when 0.7.0 added `propertyChain`. → A release-note item, and the new lemma `OWLConds.ofNoLists` (see *Instances are sound for every length*).
 
 ## Open Questions
 
