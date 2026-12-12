@@ -65,6 +65,15 @@ example (P : Presentation) (hw : P.WellFormed) : ∀ s t s' t',
     (P.dinterp hw).langVal s t = (P.dinterp hw).langVal s' t' → s = s' ∧ t = t' :=
   (P.dinterp hw).langVal_inj
 
+-- @tg: verifies:: [[openspec:countermodels#Presentation interpretations#Presentation string values follow the lexical space]] {level: unit}
+example (P : Presentation) (hw : P.WellFormed) :
+    (P.dinterp hw).strVal "ab" = some (.lit (.typed "ab" xsd.string)) ∧
+      (P.dinterp hw).strVal "a\x00b" = none :=
+  ⟨by have h : Xsd.isStringLexical "ab" = true := (by simp [Xsd.isStringLexical, Xsd.isXmlChar])
+      show (if Xsd.isStringLexical "ab" then _ else _) = _
+      simp only [h]; rfl,
+   (P.dinterp hw).strVal_lex _ (by simp [Xsd.isStringLexical, Xsd.isXmlChar])⟩
+
 /-! ## Lifting -/
 
 -- @tg: verifies:: [[openspec:countermodels#Lifting lemmas#The rdf:_n axioms lift]] {level: unit}
@@ -96,6 +105,12 @@ private def noAliceRex : Presentation :=
   { petsM with ext := petsM.ext.filter (· != (petsM.sI (ex "hasDog"), petsM.sI (ex "alice"), petsM.sI (ex "rex"))) }
 #guard failure .rdfs petsG tomDog noAliceRex ==
   "a data triple does not hold: <http://example.org/alice> <http://example.org/hasDog> <http://example.org/rex>"
+
+-- @tg: verifies:: [[openspec:countermodels#Presentation interpretations#A graph with an ill-typed string has no countermodel]] {level: unit}
+private def illTypedG : Graph :=
+  Graph.ofList (⟨.iri (ex "alice"), .iri (ex "p"), .lit (.typed "a\x00b" xsd.string)⟩ :: petsG.toList)
+#guard (failure .rdfs illTypedG tomDog petsM).startsWith
+  "a data triple does not hold: <http://example.org/alice> <http://example.org/p> "
 
 -- @tg: verifies:: [[openspec:countermodels#Model checker#Budget exhaustion is not acceptance]] {level: unit}
 #guard (failure .rdfs petsG (Graph.ofList [⟨.bnode ⟨"x"⟩, .iri rdf.type, .iri (ex "Dog")⟩]) petsM 3).startsWith

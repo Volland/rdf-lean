@@ -99,7 +99,8 @@ private def St.fresh (s : St) (k : SortKind) : Nat × St := (s.kinds.size, { s w
           st := { st' with bnodes := st'.bnodes.insert b k }
       | .lit l =>
         let v := normLit l
-        unless st.lits.contains v || defaults.any (·.1 == v) do
+        -- an ill-typed `xsd:string` denotes nothing and gets no sort of its own
+        unless !litDenotes v || st.lits.contains v || defaults.any (·.1 == v) do
           let (k, st') := st.fresh (kindOfLit v)
           st := { st' with lits := st'.lits.insert v k }
       | .triple _ _ _ => pure ()

@@ -94,7 +94,7 @@ def sortOfLitX (l : Literal) : Nat :=
 def sdenX (P : Presentation) (x : Idx) (σ : BlankNode → Nat) : Term → Option Nat
   | .iri i => some (P.sIX x i)
   | .bnode b => some (σ b)
-  | .lit l => some (P.sortOfLitX x (normLit l))
+  | .lit l => if litDenotes l then some (P.sortOfLitX x (normLit l)) else none
   | .triple s p o =>
     match P.sdenX x σ s, P.sdenX x σ p, P.sdenX x σ o with
     | some a, some b, some c =>

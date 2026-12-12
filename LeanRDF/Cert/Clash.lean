@@ -79,14 +79,15 @@ theorem checkClash_unsat {C : SimpleInterp → Prop} {rules : List Rule} {clashe
     {I : SimpleInterp} (hI : C I) : ¬ I.Satisfies g :=
   fun ⟨A, _, hg⟩ => checkClash_sound hr hc h ⟨I, hI, A, hg⟩
 
+-- @tg: implements:: [[openspec:inconsistency#Clash checker soundness]]
 /-- The RDFS regime: an accepted clash certificate under `rdfsRules` and `rdfsClashRules` proves
-that no RDFS interpretation with well-typed strings satisfies the graph. -/
+that no RDFS interpretation satisfies the graph. -/
 theorem checkClash_sound_rdfs {g : Graph} {c : Certificate}
     (h : checkClash RDFS.rdfsRules rdfsClashRules g c = .ok ()) :
-    ¬ ∃ I : DInterp, I.IsRDFS ∧ I.IsWellTyped ∧ I.Satisfies g := by
-  rintro ⟨I, hI, hw, hg⟩
+    ¬ ∃ I : DInterp, I.IsRDFS ∧ I.Satisfies g := by
+  rintro ⟨I, hI, hg⟩
   exact checkClash_unsat (fun r hr => (rdfsRules_sound r hr).mono fun _ h => h.1)
-    rdfsClashRules_sound h ⟨hI.toCore, hw⟩ hg
+    rdfsClashRules_sound h hI.toClashCore hg
 
 /-- `checkClash` as a Boolean, for `native_decide` on concrete certificates. -/
 def checkClashB (rules : List Rule) (clashes : List ClashRule) (g : Graph) (c : Certificate) : Bool :=

@@ -24,7 +24,7 @@ D is exactly `{xsd:string, rdf:langString, rdf:dirLangString}`, and their value 
 
 Other datatypes are unrecognized, so their literals are interpreted only through `IL`. Value-space reasoning (`"01"^^xsd:integer` equals `"1"^^xsd:integer`) is out of scope, and so are the RDF 1.2 tests that need it or `rdf:JSON` (the expected-not-run list of the W3C semantics suite). Because the values are fields, every embedding of them is allowed, a larger class than the spec's, which only strengthens soundness. "I(aaa) is the datatype identified by aaa" (§7.1) is not expressed. The value spaces of `rdf:langString` and `rdf:dirLangString` are the tuples with lowercased tags, the only reading under which §8 and §9 agree.
 
-The one D-clash over these datatypes, an `xsd:string` literal outside the lexical space, is the clash rule `dClashString` since [[changes#add-inconsistency-certificates]]. See [[simplifications#Well-typed strings as an assumption of the RDFS clash theorem]].
+The one D-clash over these datatypes, an `xsd:string` literal outside the lexical space, is the clash rule `dClashString` since [[changes#add-inconsistency-certificates]]. Since [[changes#tighten-lexical-checks]], `DInterp` defines `strVal` exactly on that lexical space, so the RDFS clash theorem needs no extra assumption ([[decisions#Ill-typed strings in every D-interpretation]]).
 
 Since `add-xsd-values`, `LeanRDF.Xsd` computes XSD values for queries and validation (`Literal.value?`, `XsdValue.compare?`), but entailment still does not use them: `"01"^^xsd:integer` and `"1"^^xsd:integer` are different terms to every rule and interpretation.
 
@@ -32,14 +32,20 @@ Since `add-xsd-values`, `LeanRDF.Xsd` computes XSD values for queries and valida
 - impact:: scope
 - deviates_from:: [[constraints#RDF 1.2 RDF interpretations]]
 
-## IRIs checked only by the N-Triples grammar
+## Lexical checks only at the syntax boundary
 
-Core stores IRIs as unvalidated strings; the parser enforces the N-Triples `IRIREF` production but not full RFC 3987 conformance.
+IRIs and language tags are checked by the parsers and canonical serializers only, so a term built in Lean code may hold an IRI that RFC 3987 rejects or a tag that is not well-formed by BCP 47.
 
-- source:: RDF 1.1 Concepts §3.2
+The `IRI` type and the `Literal.lang` and `Literal.dirLang` constructors store unchecked strings.
+
+The IRI recognizer `Rfc3987.check` is tested on the examples of RFC 3986 and RFC 3987 and on the W3C syntax suites, not proven against the grammar. The tag decider is proven (`Bcp47.isWellFormed_iff`). BCP 47 validity, meaning the subtag registry and duplicate variants or singletons, is not checked, as RDF 1.2 asks for well-formedness only. Soundness is unaffected: an IRI or a tag only names a term.
+
+- source:: RDF 1.2 Concepts §3.2, §3.4; RFC 3987 §2.2; BCP 47 §2.1
 - impact:: scope
 - deviates_from:: [[constraints#IRIs are RFC 3987 IRIs]]
-
+- deviates_from:: [[constraints#Directional language-tagged strings]]
+- explained_by:: [[decisions#Lexical checks at the syntax boundary]]
+- introduced_by:: [[changes#tighten-lexical-checks]]
 ## Container axioms only for occurring rdf:_n
 
 The closure adds the axiomatic triples for `rdf:_n` only for `rdf:_n` IRIs that occur as a predicate in the input graph (rules `rdfs-axiom-cmp-*`, guard `containerMembership`).
@@ -93,16 +99,6 @@ Subsumptions that need them are missed, never wrong. The semantic condition itse
 - impact:: incompleteness
 - deviates_from:: [[constraints#OWL 2 EL profile]]
 
-## Language tags checked only for subtag length
-
-A language tag is accepted when it matches the `LANG_DIR` production and every subtag has at most eight characters; it is not checked against the full BCP 47 grammar or the subtag registry.
-
-RDF 1.2 Concepts §3.4 requires tags well-formed by BCP 47 §2.2.9. The length bound is the part the W3C RDF 1.2 N-Triples suite tests (`ntriples-langdir-bad-4`); a tag such as `en-a-b` with a lone singleton is still accepted. Soundness is unaffected: a tag only names a literal.
-
-- source:: RDF 1.2 Concepts §3.4; BCP 47 §2.2.9
-- impact:: scope
-- deviates_from:: [[constraints#Directional language-tagged strings]]
-
 ## Datatype rules see asserted positions only
 
 The GrdfD1 rules type a literal that is the object of a triple; a literal inside a triple term, or in subject or predicate position, is not typed.
@@ -145,16 +141,6 @@ What is proven is that canonicalization never merges or invents blank nodes (`ca
 - impact:: assurance
 - deviates_from:: [[constraints#RDFC-1.0]]
 - deviates_from:: [[constraints#SHA-256 (FIPS 180-4)]]
-
-## Well-typed strings as an assumption of the RDFS clash theorem
-
-`checkClash_sound_rdfs` proves that no RDFS interpretation *with well-typed strings* satisfies the graph. `DInterp.IsWellTyped`, "ill-typed `xsd:string` literals denote nothing", is assumed beside `IsRDFS` rather than added to `DInterp`.
-
-RDF 1.2 Semantics §7.1 makes it a property of every D-interpretation. `DInterp` only states that `IL` agrees with `strVal`, and the core and OWL test models define `strVal` as total. Making it partial would rework those models' proofs. The assumption is part of the theorem's statement, so nothing is claimed about interpretations that violate it. The OWL clash theorems do not use it.
-
-- source:: RDF 1.2 Semantics §7.1
-- impact:: scope
-- deviates_from:: [[constraints#Ill-typed literals have no denotation]]
 
 ## All triple terms share one sort
 

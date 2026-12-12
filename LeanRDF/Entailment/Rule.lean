@@ -1,6 +1,7 @@
 module
 public import LeanRDF.Core.Triple
 public import LeanRDF.Core.Vocab
+public import LeanRDF.Core.Literal
 
 @[expose] public section
 
@@ -14,15 +15,6 @@ stated over generalized RDF.
 -/
 
 namespace LeanRDF
-
-/-- A code point of XML 1.1 `Char`, the alphabet of the `xsd:string` lexical space (XSD 1.1
-Part 2 §3.3.1): every code point but U+0000, U+FFFE and U+FFFF. Lean's `Char` excludes the
-surrogates already. -/
-def Xsd.isXmlChar (c : Char) : Bool :=
-  c.toNat != 0 && c.toNat != 0xFFFE && c.toNat != 0xFFFF
-
-/-- The lexical space of `xsd:string`: strings of XML 1.1 `Char`. -/
-def Xsd.isStringLexical (s : String) : Bool := s.all Xsd.isXmlChar
 
 /-- A position of a triple pattern: a named variable, a fixed term, or a triple-term pattern
 whose three positions are patterns again. -/

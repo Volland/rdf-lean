@@ -62,6 +62,8 @@ An IRI in an RDF graph is a Unicode string conforming to RFC 3987, compared char
 
 - source:: RDF 1.1 Concepts §3.2 (IRIs)
 - constrains:: [[decisions#Literals are typed or language-tagged]] {strength: should}
+- constrains:: [[decisions#Lexical checks at the syntax boundary]] {strength: should}
+- constrains:: [[decisions#BCP 47 proven, RFC 3987 tested]] {strength: must}
 
 ## N-Triples grammar
 
@@ -307,6 +309,8 @@ A literal with datatype `rdf:dirLangString` has a language tag and a base direct
 
 - source:: RDF 1.2 Concepts §3.4 (Literals) and §5 (Datatypes)
 - constrains:: [[decisions#Directional literals are a third Literal constructor]] {strength: must}
+- constrains:: [[decisions#Lexical checks at the syntax boundary]] {strength: should}
+- constrains:: [[decisions#BCP 47 proven, RFC 3987 tested]] {strength: must}
 
 ## RDF 1.2 conformance levels
 
@@ -335,6 +339,7 @@ Canonical N-Triples has no `VERSION`, lowercase `LANG_DIR` and single spaces ins
 
 - source:: RDF 1.2 N-Triples §3 (Canonical), §5.3 (Grammar), §6 (Parsing); Working Draft, 23 October 2026
 - constrains:: [[decisions#N-Triples and N-Quads 1.2 move with the core]] {strength: must}
+- constrains:: [[decisions#Lexical checks at the syntax boundary]] {strength: must}
 
 ## RDF 1.2 N-Quads grammar
 
@@ -352,6 +357,7 @@ The keyword case rules are those of §6.5, and the version announcement is a hin
 - source:: RDF 1.2 Turtle §2.4, §2.10, §6.5 productions [3], [6], [9]–[11], [13], [17], [22], [28]–[36], [42]; Working Draft, 23 October 2026
 - constrains:: [[decisions#Triple terms parsed by restricted productions]] {strength: must}
 - constrains:: [[decisions#Version announcements are hints]] {strength: must}
+- constrains:: [[decisions#Lexical checks at the syntax boundary]] {strength: must}
 
 ## Turtle 1.2 reification mapping
 
@@ -451,6 +457,8 @@ A literal of a recognized datatype whose lexical form is not in the datatype's l
 
 - source:: RDF 1.1 Semantics §7, RDF 1.2 Semantics §7.1; XSD 1.1 Part 2 §3.3.1
 - constrains:: [[decisions#The datatype clash is about xsd:string only]] {strength: must}
+- constrains:: [[decisions#Ill-typed strings in every D-interpretation]] {strength: must}
+- constrains:: [[decisions#Ill-typed strings get sort 0 in presentations]] {strength: must}
 
 ## OWL 2 inconsistency test suite
 

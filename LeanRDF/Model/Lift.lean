@@ -183,7 +183,16 @@ theorem isRDF_of (hw : P.WellFormed) (h : P.RDFSorts) : (P.dinterp hw).IsRDF whe
   IP_iff x := h.IP_iff _ (sortOf_lt hw x)
   string_class x := by
     refine (h.string_class _ (sortOf_lt hw x)).trans ((kind_string_iff hw x).trans ?_)
-    exact ⟨fun ⟨s, e⟩ => ⟨s, e ▸ rfl⟩, fun ⟨s, e⟩ => ⟨s, (Option.some.inj e).symm⟩⟩
+    constructor
+    · rintro ⟨s, hs, rfl⟩
+      exact ⟨s, show (if Xsd.isStringLexical s then _ else _) = _ by simp only [hs]; rfl⟩
+    · rintro ⟨s, e⟩
+      have e : (if Xsd.isStringLexical s then some (CDom.lit (.typed s xsd.string)) else none) =
+          some x := e
+      by_cases hs : Xsd.isStringLexical s = true
+      · simp only [hs, ite_true] at e
+        exact ⟨s, hs, (Option.some.inj e).symm⟩
+      · simp [hs] at e
   langString_class x := (h.langString_class _ (sortOf_lt hw x)).trans (kind_lang_iff hw x)
   dirLangString_class x := (h.dirLangString_class _ (sortOf_lt hw x)).trans (kind_dirLang_iff hw x)
   axioms a ha := h.axioms a ha
