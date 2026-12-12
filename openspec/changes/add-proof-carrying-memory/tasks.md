@@ -24,7 +24,7 @@
 
 - [ ] 4.1 `examples/certified-memory/` (store with the 665 → 655 km correction, three certificates, recorded outputs) run by `scripts/examples.sh`; annotate `[[openspec:certified-memory#Certified memory example]]`
 - [ ] 4.2 Book chapter section and `site/content/docs/statements.md`: citations, views, impact; site roadmap row for F7
-- [ ] 4.3 Versions bumped to 0.7.0 in every package, `scripts/check_release.py` updated, `docs/releases/v0.7.0.md`; annotate the lakefile with `[[openspec:release#Proof-carrying memory release]]`
+- [ ] 4.3 Versions bumped to 0.8.0 in every package, `scripts/check_release.py` updated, `docs/releases/v0.8.0.md`; annotate the lakefile with `[[openspec:release#Proof-carrying memory release]]`
 
 ## 5. tg.md
 

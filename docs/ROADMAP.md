@@ -1,6 +1,6 @@
 # LeanRDF roadmap: from certified reasoning to certified agents
 
-*Status: proposal, 2026-11-20. Baseline: v0.3.1 (`b407b97`). Progress: F1 and F2 released as v0.4.0; F4 and F5 released as v0.5.0; F6 released as v0.6.0; contributors' releases v0.6.1 and v0.7.0; F7 and F9 proposed.*
+*Status: proposal, 2026-11-20. Baseline: v0.3.1 (`b407b97`). Progress: F1 and F2 released as v0.4.0; F4 and F5 released as v0.5.0; F6 released as v0.6.0; contributors' releases v0.6.1 and v0.7.0; F7 (now v0.8.0) and F9 (now v0.9.0) proposed; the ontology and verification track (§8) proposed on 2026-12-12.*
 
 The roadmap on the site ([`site/content/roadmap.md`](../site/content/roadmap.md)) records what was built, P0 to S2. This file is the next plan. It ranks the gaps that stand between today's LeanRDF and its stated purpose, *the proof layer that agentic flows run through*, and says what to build next and why.
 
@@ -187,3 +187,24 @@ Each line is one OpenSpec change (two for v0.5), following the project's existin
 **Then v0.5 (F4 + F5), immediately.** It is the release that matters most for safety. Until LeanRDF can say INCONSISTENT and REFUTED, an agent that uses it can still be confidently wrong: through a vacuous proof, or by reading "not derived" as "no". If only one proof-heavy feature can be funded this year, it is F4. It is smaller than F5, and it closes the only hole through which a *certified* answer can mislead.
 
 **Deliberately not next:** more OWL or SHACL coverage (F15, F18), and scale work (F17). They make LeanRDF a better reasoner. The roadmap above makes it a better *proof layer for agents*, which is the gap no other project fills.
+
+## 8. Ontology and verification track (2026-12-12)
+
+The agentic features above sit on a semantic core with known limits, each recorded in [`tg.md/simplifications.md`](../tg.md/simplifications.md). This track improves that core. The O items concern modelling and semantics; the V items concern the trusted base and assurance. Each item is one OpenSpec change under `openspec/changes/`. None of them carries a release: releases after v0.9.0 bundle whichever changes are archived.
+
+| ID | Change | What it closes | Roadmap link |
+|---|---|---|---|
+| O1 | `add-d-entailment` | Three recognized datatypes; numeric and temporal conditions in rules | F8 |
+| O2 | `add-list-rule-expansion` | OWL 2 RL list rules; EL intersections beyond three; one rule per chain length | F15 |
+| O3 | `complete-owl-conditions` | The subset of the OWL 2 RDF-Based conditions; the base for OWL countermodels | — |
+| O4 | `add-shacl-recursion` | Recursive shapes rejected | F18 |
+| O5 | `add-triple-term-sorts` | All triple terms share one sort in countermodels | — |
+| O6 | `tighten-lexical-checks` | `IsWellTyped` as an assumption; IRIs and language tags checked partially | — |
+| V1 | `add-rdfs-decision-procedure` | UNKNOWN for simple, RDF and RDFS entailment within a stated fragment | F5 follow-up |
+| V2 | `shrink-trusted-base` | `native_decide` in every concrete proof; the Datalog cross-check not run in CI | F11 |
+| V3 | `prove-rdfc-canonicity` | Canonicity tested, not proven | F2 follow-up |
+| V4 | `add-trust-manifest` | Axioms pinned by hand in tests | F12 |
+| V5 | `add-differential-testing` | Unproven parsers and certificate reader covered by fixed tests only | — |
+| V6 | `complete-sparql-datasets` | `FROM` / `FROM NAMED`; no RDF/XML reader | — |
+
+**Order.** V1 first: it turns the RDFS verdicts into a decision procedure, and it makes F9's PERMIT/DENY total in its fragment. O1 next, because F9's numeric and temporal policies wait for it. Then the assurance items V2 and V4, which are cheap and serve auditors, and O6 and O5, which are small. O2, O3 and O4 are coverage, and V3, V5 and V6 are hardening. Schedule those when a user needs them.

@@ -33,7 +33,7 @@ This change adds certified policy decisions: `PERMIT` with a theorem, `DENY` wit
   - `permit_consistent`: `PERMIT` implies that `G_R` has an RDFS model, so a permit is never vacuous.
 - `leanrdf-policy decide --policies P.ttl --data D.nt --agent A --action X --target T --purpose U [--permit C.json] [--absence M.json] [--deny C.json] [--clash C.json] [--json]`. Its exit codes are 0 permit, 1 not decided, 2 evidence rejected, 3 input error, 4 inconsistent and 5 deny. The JSON `verdict` is `proven` for permit, `refuted` for deny and `unknown` for not decided.
 - `examples/policy-guard/`: an agent tool-call guard. A script runs the finders (Elpi for certificates, F5's finder for countermodels), calls `leanrdf-policy decide`, and runs the tool only on exit 0. It includes recorded runs for permit, deny and not decided.
-- Release v0.8.0.
+- Release v0.9.0.
 
 ## Capabilities
 
@@ -43,11 +43,11 @@ This change adds certified policy decisions: `PERMIT` with a theorem, `DENY` wit
 
 ### Modified Capabilities
 
-- `release`: version 0.8.0, and the `v0.8.0` release.
+- `release`: version 0.9.0, and the `v0.9.0` release.
 
 ## Impact
 
-**Roadmap:** F9, the last of the seven agentic changes. It needs `add-certificate-check` (F1), `add-certificate-envelope` (F2), `add-inconsistency-certificates` (F4) and `add-countermodels` (F5). It ships as v0.8.0. Datatype constraints such as "age ≥ 18" wait for D-entailment (F8, not in this series).
+**Roadmap:** F9, the last of the seven agentic changes. It needs `add-certificate-check` (F1), `add-certificate-envelope` (F2), `add-inconsistency-certificates` (F4) and `add-countermodels` (F5). It ships as v0.9.0. Datatype constraints such as "age ≥ 18" wait for D-entailment (F8, not in this series).
 
 **Code:**
 - new package: `policy/` (`lakefile.lean`, `LeanRDFPolicy/{Vocab,Shapes,Request,Pattern,Decide,Cli}.lean`, `PolicyMain.lean`, `PolicyTests/`);

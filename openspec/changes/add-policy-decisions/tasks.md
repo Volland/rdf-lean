@@ -1,6 +1,6 @@
 ## 1. Package and vocabulary
 
-- [ ] 1.1 `policy/lakefile.lean` (`leanrdf-policy` 0.8.0; requires `leanrdf` from `..`, `leanrdf-shacl` from `../shacl`, `leanrdf-check` from `../check`; lib `LeanRDFPolicy`, tests `PolicyTests`, `lean_exe leanrdf-policy`), `lean-toolchain` v4.35.0, `lake-manifest.json`
+- [ ] 1.1 `policy/lakefile.lean` (`leanrdf-policy` 0.9.0; requires `leanrdf` from `..`, `leanrdf-shacl` from `../shacl`, `leanrdf-check` from `../check`; lib `LeanRDFPolicy`, tests `PolicyTests`, `lean_exe leanrdf-policy`), `lean-toolchain` v4.37.0-rc1, `lake-manifest.json`
 - [ ] 1.2 `LeanRDFPolicy/Vocab.lean` and `policy/vocab.ttl`; annotate with `@tg: implements:: [[openspec:policy-decisions#Policy vocabulary]]`
 - [ ] 1.3 `LeanRDFPolicy/Shapes.lean` and `policy/policy-shapes.ttl`, validated with `validate` before every decision; annotate `[[openspec:policy-decisions#Well-formed policies]]`
 
@@ -24,7 +24,7 @@
 
 - [ ] 5.1 `examples/policy-guard/` (`policies.ttl`, `data.nt`, `guard.sh` running `leanrdf-policy patterns`, the Elpi finder, F5's countermodel finder and `leanrdf-policy decide`; recorded permit, deny and not-decided runs), checked by `scripts/examples.sh`; annotate `[[openspec:policy-decisions#Tool-call guard example]]`
 - [ ] 5.2 `site/content/docs/policy.md` with the ODRL mapping table and the features not covered; a book section "Certified decisions for agents"; the site roadmap row for F9; annotate `[[openspec:policy-decisions#ODRL mapping]]`
-- [ ] 5.3 CI job for `policy/`; versions bumped to 0.8.0 in every package; `scripts/check_release.py`; `docs/releases/v0.8.0.md`; annotate the lakefile with `[[openspec:release#Policy decisions release]]` and `[[openspec:release#Release version]]`
+- [ ] 5.3 CI job for `policy/`; versions bumped to 0.9.0 in every package; `scripts/check_release.py`; `docs/releases/v0.9.0.md`; annotate the lakefile with `[[openspec:release#Policy decisions release]]` and `[[openspec:release#Release version]]`
 
 ## 6. tg.md
 

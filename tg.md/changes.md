@@ -231,7 +231,7 @@ Capabilities `write-gate` and `release`. Depends on [[changes#add-countermodels]
 
 ## add-proof-carrying-memory
 
-F7: certificates whose facts cite statement records, checked in a view of a statement graph, with retraction impact. Release v0.7.0.
+F7: certificates whose facts cite statement records, checked in a view of a statement graph, with retraction impact. Release v0.8.0.
 
 Capabilities `certified-memory` and `release`. Depends on [[changes#add-write-gate]].
 
@@ -239,9 +239,105 @@ Capabilities `certified-memory` and `release`. Depends on [[changes#add-write-ga
 
 ## add-policy-decisions
 
-F9: a minimal policy vocabulary and certified PERMIT, DENY and NOT DECIDED decisions for an agent's tool calls. Release v0.8.0.
+F9: a minimal policy vocabulary and certified PERMIT, DENY and NOT DECIDED decisions for an agent's tool calls. Release v0.9.0.
 
 Capabilities `policy-decisions` and `release`. Depends on [[changes#add-proof-carrying-memory]].
+
+- status:: proposed
+
+## add-d-entailment
+
+O1 (roadmap F8): five XSD datatypes recognized in the semantics through `LeanRDF.Xsd` values, with D-entailment over a chosen datatype set. Ontology and verification track, proposed on 2026-12-12; see `docs/ROADMAP.md` §8.
+
+Capabilities `xsd-values`, `rdf-semantics`, `rdfs-entailment`, `certificates`, `inconsistency`, `countermodels` and `certificate-check`.
+
+- status:: proposed
+
+## add-list-rule-expansion
+
+O2: OWL 2 RL and EL rules with `rdf:List` premises expanded per list length occurring in the data, from templates whose every instance is proven sound. Ontology and verification track, proposed on 2026-12-12; see `docs/ROADMAP.md` §8.
+
+Capabilities `owl-rl`, `owl-el`, `certificate-check` and `elpi-bridge`.
+
+- status:: proposed
+
+## complete-owl-conditions
+
+O3: the OWL 2 RDF-Based conditions transcribed in full as `OWLCondsFull`, with both directions of every iff, and `OWLCondsFull.toOWLConds`. Ontology and verification track, proposed on 2026-12-12; see `docs/ROADMAP.md` §8.
+
+Capabilities `owl-rl` and `certificate-check`.
+
+- status:: proposed
+
+## add-shacl-recursion
+
+O4: recursive shapes graphs validated under a well-founded fixpoint semantics, with a second proven validator; the tree validator and its theorems stay. Ontology and verification track, proposed on 2026-12-12; see `docs/ROADMAP.md` §8.
+
+Capabilities `shacl-core` and `write-gate`.
+
+- status:: proposed
+
+## add-triple-term-sorts
+
+O5: countermodel presentations key triple-term sorts by the sorts of their components. Ontology and verification track, proposed on 2026-12-12; see `docs/ROADMAP.md` §8.
+
+Capabilities `countermodels`.
+
+- status:: proposed
+
+## tighten-lexical-checks
+
+O6: well-typed strings become part of `DInterp`, so the RDFS clash theorem loses its assumption; RFC 3987 IRIs and BCP 47 language tags. Ontology and verification track, proposed on 2026-12-12; see `docs/ROADMAP.md` §8.
+
+Capabilities `rdf-semantics`, `inconsistency`, `countermodels`, `rdf-core`, `ntriples` and `turtle`.
+
+- status:: proposed
+
+## add-rdfs-decision-procedure
+
+V1: `leanrdf-decide`, a decision procedure for simple, RDF and RDFS entailment that is never UNKNOWN on a stated fragment. Ontology and verification track, proposed on 2026-12-12; see `docs/ROADMAP.md` §8.
+
+Capabilities `entailment-decision`.
+
+- status:: proposed
+
+## shrink-trusted-base
+
+V2: a kernel-checkable path for small certificates and the CertifyingDatalog cross-check of the certificate corpus in CI. Ontology and verification track, proposed on 2026-12-12; see `docs/ROADMAP.md` §8.
+
+Capabilities `kernel-check`, `certificates` and `certificate-check`.
+
+- status:: proposed
+
+## prove-rdfc-canonicity
+
+V3: RDFC-1.0 canonicity proven for datasets whose first-degree hashes are distinct. Ontology and verification track, proposed on 2026-12-12; see `docs/ROADMAP.md` §8.
+
+Capabilities `rdf-canonicalization`.
+
+- status:: proposed
+
+## add-trust-manifest
+
+V4 (part of roadmap F12): a machine-readable trust-base manifest generated in CI from the axioms of every main theorem. Ontology and verification track, proposed on 2026-12-12; see `docs/ROADMAP.md` §8.
+
+Capabilities `trust-manifest`.
+
+- status:: proposed
+
+## add-differential-testing
+
+V5: seeded differential fuzzing of the parsers against oxilite, and certificate mutation testing for `leanrdf-check`. Ontology and verification track, proposed on 2026-12-12; see `docs/ROADMAP.md` §8.
+
+Capabilities `differential-testing`.
+
+- status:: proposed
+
+## complete-sparql-datasets
+
+V6: SPARQL `FROM` and `FROM NAMED` with a proven query dataset, and an RDF/XML reader in the core. Ontology and verification track, proposed on 2026-12-12; see `docs/ROADMAP.md` §8.
+
+Capabilities `rdf-xml`, `sparql-algebra` and `sparql-syntax`.
 
 - status:: proposed
 
