@@ -186,6 +186,66 @@ theorem domain_needs_its_property :
 #guard_msgs in
 #print axioms checkCountermodel_consistent
 
+/-! ## Triple-term sorts -/
+
+/-- `P` with a new triple sort for `key`: a copy of the default triple sort, with its `IEXT`
+rows, listed in the table. -/
+private def withTripleSort (P : Presentation) (key : Nat × Nat × Nat) : Presentation :=
+  let k := P.n
+  let d := P.tripleSort
+  let sw := fun x => if x == d then k else x
+  { P with kinds := P.kinds.push .triple, ir := P.ir.push true, ip := P.ip.push false,
+           tripleSorts := P.tripleSorts ++ [(key, k)],
+           ext := P.ext ++ (P.ext.filter fun e => e.2.1 == d || e.2.2 == d).map
+             fun e => (e.1, sw e.2.1, sw e.2.2) }
+
+private def tomDogKey : Nat × Nat × Nat :=
+  (petsM.sI (ex "tom"), petsM.sI rdf.type, petsM.sI (ex "Dog"))
+private def ttM := withTripleSort petsM tomDogKey
+private def tt (s p o : IRI) : Term := .triple (.iri s) (.iri p) (.iri o)
+
+#guard failed? ttM.wfChecks == none && failed? ttM.rdfChecks == none &&
+  failed? ttM.rdfsChecks == none
+
+-- @tg: verifies:: [[openspec:countermodels#Triple-term sort table#Different components give different sorts]] {level: unit}
+#guard petsM.sI (ex "Dog") != petsM.sI (ex "Cat") &&
+  ttM.sden (fun _ => 0) (tt (ex "tom") rdf.type (ex "Dog")) == some petsM.n &&
+  ttM.sden (fun _ => 0) (tt (ex "tom") rdf.type (ex "Cat")) == some ttM.tripleSort
+
+-- @tg: verifies:: [[openspec:countermodels#Triple-term sort table#Nested triple terms are keyed recursively]] {level: unit}
+private def nestedKey : Nat × Nat × Nat := (ttM.sI (ex "alice"), ttM.sI rdf.type, petsM.n)
+private def nestedM := withTripleSort ttM nestedKey
+#guard nestedM.sden (fun _ => 0)
+    (.triple (.iri (ex "alice")) (.iri rdf.type) (tt (ex "tom") rdf.type (ex "Dog"))) ==
+  some (petsM.n + 1)
+example (P : Presentation) (x y z w : CDom) :
+    P.sortOf (.tt x y (.tt z w z)) =
+      P.ttSort (P.sortOf x) (P.sortOf y) (P.ttSort (P.sortOf z) (P.sortOf w) (P.sortOf z)) := by
+  rw [sortOf_tt, sortOf_tt]
+
+-- @tg: verifies:: [[openspec:countermodels#Triple-term sort table#The lemma about triple-term sorts is axiom-clean]] {level: unit}
+/-- info: 'LeanRDF.Model.Presentation.sortOf_tt' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Presentation.sortOf_tt
+
+-- @tg: verifies:: [[openspec:countermodels#Model presentations#A bad triple-sort table is rejected]] {level: unit}
+private def badTable (P : Presentation) : Option String := failed? P.wfChecks
+#guard badTable { ttM with tripleSorts := [((ttM.n, 0, 0), petsM.n)] } ==
+  some "triple-sort keys are in range and listed once"
+#guard badTable { ttM with tripleSorts := [(tomDogKey, 0)] } ==
+  some "triple sorts have kind triple and are resources"
+#guard badTable { ttM with ir := ttM.ir.set! petsM.n false } ==
+  some "triple sorts have kind triple and are resources"
+#guard badTable { ttM with tripleSorts := ttM.tripleSorts ++ ttM.tripleSorts } ==
+  some "triple-sort keys are in range and listed once"
+
+-- @tg: verifies:: [[openspec:countermodels#Lifting lemmas#Every triple sort must be a proposition]] {level: unit}
+private def notProposition : Presentation :=
+  let row := (ttM.sI rdf.type, petsM.n, ttM.sI rdfs.Proposition)
+  { ttM with ext := ttM.ext.filter (· != row) }
+#guard failed? notProposition.wfChecks == none && failed? notProposition.rdfChecks == none &&
+  failed? notProposition.rdfsChecks == some "RDFS: triple terms are rdfs:Proposition"
+
 /-! ## JSON -/
 
 -- @tg: verifies:: [[openspec:countermodels#Countermodel format#Countermodel JSON round-trips]] {level: unit}
@@ -193,5 +253,34 @@ theorem domain_needs_its_property :
   | .ok c => c.model.overrides.any (fun (l, _) => match l with | .dirLang _ _ _ => true | _ => false) &&
       !c.model.assign.isEmpty && (Countermodel.parse c.render).toOption == some c
   | .error _ => false
+
+-- @tg: verifies:: [[openspec:countermodels#Countermodel format#A table of triple sorts round-trips]] {level: unit}
+#guard nestedM.tripleSorts.length == 2 &&
+  let c : Countermodel := { regime := .rdfs, model := nestedM }
+  (Countermodel.parse c.render).toOption == some c &&
+    failure .rdfs petsG tomDog nestedM == failure .rdfs petsG tomDog petsM
+
+-- @tg: verifies:: [[openspec:countermodels#Countermodel format#Recorded countermodels keep their verdict]] {level: unit}
+private def recorded : List String :=
+  [include_str "../data/model/subclass-not-symmetric.json",
+   include_str "../data/model/type-not-transferred.json",
+   include_str "../data/model/domain-needs-property.json",
+   include_str "../data/model/pets-tom-dog.json", membersSrc,
+   include_str "../../examples/countermodels/tom-dog.json",
+   include_str "../../examples/countermodels/tom-dog-forged.json",
+   include_str "../../examples/write-gate/ada-model.json"]
+-- each reads with an empty table, and renders without one, as it was written
+#guard recorded.all fun src => match Countermodel.parse src with
+  | .ok c => c.model.tripleSorts.isEmpty && !((c.render.splitOn "tripleSorts").length > 1)
+  | .error _ => false
+-- the examples keep their verdicts: accepted, and the forged one rejected (the four models of
+-- `Tests/data/model` are accepted by the theorems above)
+private def exPets : Graph :=
+  (NTriples.parse (include_str "../../examples/countermodels/pets.nt")).toOption.getD (Graph.ofList [])
+private def exQuery : Graph :=
+  (NTriples.parse (include_str "../../examples/countermodels/query-tom-dog.nt")).toOption.getD (Graph.ofList [])
+#guard failure .rdfs exPets exQuery (load (include_str "../../examples/countermodels/tom-dog.json")) == "accepted"
+#guard failure .rdfs exPets exQuery (load (include_str "../../examples/countermodels/tom-dog-forged.json")) ==
+  "the query holds under the assignment []"
 
 end LeanRDF.Tests.Countermodels

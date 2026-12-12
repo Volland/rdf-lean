@@ -10,8 +10,8 @@ public import LeanRDF.Model.Check
 The untrusted half of countermodel finding, as a pure function. Given the closure of the data,
 together with the representative triples of `repTriples`, under a regime's rules:
 - every IRI, blank node and literal of the closure gets a sort of its own;
-- every triple term shares the triple sort;
-  -- SIMPLIFICATION: [[simplifications#All triple terms share one sort]]
+- every key of a closure triple term, the sorts of its three components, gets a triple sort of
+  its own, so triple terms with different components are told apart;
 - the representatives give the default sorts (unlisted IRIs, unlisted `rdf:_n`, the four literal
   kinds, triple terms) the facts their infinitely many elements need;
 - the closure's triples are the `IEXT` table.
@@ -70,6 +70,26 @@ private structure St where
 
 private def St.fresh (s : St) (k : SortKind) : Nat × St := (s.kinds.size, { s with kinds := s.kinds.push k })
 
+/-- The sort of a term: `atom` for IRIs, blank nodes and literals; for a triple term, the
+table entry of its components' sorts, or the default triple sort. -/
+private def termSort (atom : Term → Nat) (tts : Std.HashMap (Nat × Nat × Nat) Nat) (dflt : Nat) :
+    Term → Nat
+  | .triple s p o =>
+    tts.getD (termSort atom tts dflt s, termSort atom tts dflt p, termSort atom tts dflt o) dflt
+  | t => atom t
+
+/-- Give every triple term inside `t` whose key is new, and is not `skip`, a fresh triple sort,
+inner terms first, so an outer key uses the sorts of the inner terms. -/
+private def addKeys (atom : Term → Nat) (dflt : Nat) (skip : Nat × Nat × Nat) :
+    St × Std.HashMap (Nat × Nat × Nat) Nat → Term → St × Std.HashMap (Nat × Nat × Nat) Nat
+  | acc, .triple s p o =>
+    let acc := addKeys atom dflt skip (addKeys atom dflt skip (addKeys atom dflt skip acc s) p) o
+    let (st, tts) := acc
+    let key := (termSort atom tts dflt s, termSort atom tts dflt p, termSort atom tts dflt o)
+    if key == skip || tts.contains key then acc
+    else let (k, st') := st.fresh .triple; (st', tts.insert key k)
+  | acc, _ => acc
+
 -- @tg: implements:: [[openspec:countermodels#Countermodel finder]]
 /-- The canonical presentation of a closure (which includes `repTriples`). -/
 @[no_expose] def build (closure : List Triple) : Presentation := Id.run do
@@ -104,7 +124,7 @@ private def St.fresh (s : St) (k : SortKind) : Nat × St := (s.kinds.size, { s w
           let (k, st') := st.fresh (kindOfLit v)
           st := { st' with lits := st'.lits.insert v k }
       | .triple _ _ _ => pure ()
-  let sortT : Term → Nat := fun
+  let atom (st : St) : Term → Nat := fun
     | .iri i => st.iris.getD i s0
     | .bnode b => st.bnodes.getD b s0
     | .lit l => let v := normLit l
@@ -112,6 +132,18 @@ private def St.fresh (s : St) (k : SortKind) : Nat × St := (s.kinds.size, { s w
       | some (_, k) => k
       | none => st.lits.getD v sOther
     | .triple _ _ _ => sTriple
+  -- one triple sort per key of a closure triple term, at any depth; the representative triple
+  -- term keeps the default sort, which stands for every unlisted key
+  let atomSorts := atom st
+  let repKey : Nat × Nat × Nat := match repTriple with
+    | .triple s p o => (atomSorts s, atomSorts p, atomSorts o)
+    | _ => (0, 0, 0)
+  let mut tts : Std.HashMap (Nat × Nat × Nat) Nat := {}
+  for t in closure do
+    for term in [t.s, t.p, t.o] do
+      let (st', tts') := addKeys atomSorts sTriple repKey (st, tts) term
+      st := st'; tts := tts'
+  let sortT : Term → Nat := termSort atomSorts tts sTriple
   -- the IEXT table, each entry once
   let mut seen : Std.HashSet (Nat × Nat × Nat) := {}
   let mut ext : Array (Nat × Nat × Nat) := #[]
@@ -147,7 +179,8 @@ private def St.fresh (s : St) (k : SortKind) : Nat × St := (s.kinds.size, { s w
   return { kinds := st.kinds, ir, ip,
            iris := st.iris.toList, defaultIri := s0, defaultCmp := sCmp,
            strSort := sStr, langSort := sLang, dirSort := sDir, otherSort := sOther,
-           overrides := st.lits.toList, tripleSort := sTriple, ext := ext.toList,
+           overrides := st.lits.toList, tripleSort := sTriple, tripleSorts := tts.toList,
+           ext := ext.toList,
            assign := st.bnodes.toList }
 
 end LeanRDF.Model.Canonical

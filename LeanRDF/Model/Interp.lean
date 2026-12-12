@@ -9,7 +9,7 @@ public import LeanRDF.Model.Presentation
 `Presentation.interp` is a `SimpleInterp` over `CDom`, and `Presentation.dinterp` a `DInterp`:
 - `IS` sends an IRI to the base element of its sort;
 - `IL l` is the literal itself, tags lowercased, and undefined on an ill-typed `xsd:string`;
-- `IT` is the free constructor `tt`;
+- `IT` is the free constructor `tt`, whose sort is keyed by the sorts of its components;
 - IR, IP and `IEXT` are read off the sort tables through `sortOf`.
 
 Truth of a triple depends only on the sorts of the elements (`holds_iff`), which makes it
@@ -76,7 +76,7 @@ def interp (P : Presentation) (hw : P.WellFormed) : SimpleInterp where
       show P.irB (P.defaultOf (kindOfLit (normLit l))) = true
       cases (kindOfLit (normLit l)) <;> simp [defaultOf, hd]
   IT := .tt
-  IT_wt _ _ _ _ _ _ := hw.triple.2
+  IT_wt x y z _ _ _ := irB_ttSort hw (P.sortOf x) (P.sortOf y) (P.sortOf z)
   IT_inj x y z x' y' z' _ _ _ _ _ _ h := by cases h; exact ⟨rfl, rfl, rfl⟩
 
 /-- The D-interpretation of a well-formed presentation: literal values are the literals, and
@@ -112,7 +112,7 @@ def sden (P : Presentation) (σ : BlankNode → Nat) : Term → Option Nat
   | .triple s p o =>
     match P.sden σ s, P.sden σ p, P.sden σ o with
     | some a, some b, some c =>
-      if P.irB a && P.ipB b && P.irB c then some P.tripleSort else none
+      if P.irB a && P.ipB b && P.irB c then some (P.ttSort a b c) else none
     | _, _, _ => none
 
 /-- A triple holds under a sort assignment. -/
