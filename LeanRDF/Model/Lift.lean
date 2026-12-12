@@ -101,7 +101,7 @@ structure RDFSSorts : Prop where
     P.E (P.sI rdfs.subPropertyOf) e.2.1 (P.sI rdfs.member)
   datatype_literal : ∀ e ∈ P.ext, e.1 = P.sI rdf.type → e.2.2 = P.sI rdfs.Datatype →
     P.E (P.sI rdfs.subClassOf) e.2.1 (P.sI rdfs.Literal)
-  proposition : P.E (P.sI rdf.type) P.tripleSort (P.sI rdfs.Proposition)
+  proposition : ∀ k ∈ P.tripleSortList, P.E (P.sI rdf.type) k (P.sI rdfs.Proposition)
   axioms : ∀ a ∈ rdfsAxioms, P.HoldsI a
   axioms_member : ∀ k ∈ P.memberSorts,
     (P.ipB (P.sI rdf.type) = true ∧ P.E (P.sI rdf.type) k (P.sI rdfs.ContainerMembershipProperty)) ∧
@@ -145,7 +145,7 @@ def rdfsChecks : List (String × Bool) :=
    ("RDFS: datatypes are subclasses of rdfs:Literal", decide (∀ e ∈ P.ext, e.1 = P.sI rdf.type →
       e.2.2 = P.sI rdfs.Datatype → P.E (P.sI rdfs.subClassOf) e.2.1 (P.sI rdfs.Literal))),
    ("RDFS: triple terms are rdfs:Proposition",
-      decide (P.E (P.sI rdf.type) P.tripleSort (P.sI rdfs.Proposition))),
+      decide (∀ k ∈ P.tripleSortList, P.E (P.sI rdf.type) k (P.sI rdfs.Proposition))),
    ("RDFS: the axiomatic triples", decide (∀ a ∈ rdfsAxioms, P.HoldsI a)),
    ("RDFS: the axiomatic triples of rdf:_n", decide (∀ k ∈ P.memberSorts,
       (P.ipB (P.sI rdf.type) = true ∧ P.E (P.sI rdf.type) k (P.sI rdfs.ContainerMembershipProperty)) ∧
@@ -202,8 +202,10 @@ theorem isRDF_of (hw : P.WellFormed) (h : P.RDFSorts) : (P.dinterp hw).IsRDF whe
     show P.E (P.sI rdf.type) (P.sI (rdf.member (n + 1))) (P.sI rdf.Property)
     rw [sI_eq hw (rdf.member (n + 1))]; exact hm.2
 
+-- @tg: implements:: [[openspec:countermodels#Lifting lemmas]]
 /-- The RDF and RDFS conditions over sorts make the presented D-interpretation an RDFS
-interpretation. -/
+interpretation. The proposition condition over all triple terms is discharged by the default and
+every table triple sort (`ttSort_mem`). -/
 theorem isRDFS_of (hw : P.WellFormed) (h1 : P.RDFSorts) (h : P.RDFSSorts) :
     (P.dinterp hw).IsRDFS := by
   refine ⟨isRDF_of hw h1, ?_⟩
@@ -234,7 +236,7 @@ theorem isRDFS_of (hw : P.WellFormed) (h1 : P.RDFSorts) (h : P.RDFSSorts) :
       exact ⟨a, b, fun u hu => c _ hu rfl rfl⟩
     cmp := fun x hx => h.cmp _ hx rfl rfl
     datatype_literal := fun x hx => h.datatype_literal _ hx rfl rfl
-    proposition := fun _ _ _ _ _ _ => h.proposition
+    proposition := fun x y z _ _ _ => h.proposition _ (ttSort_mem (P.sortOf x) (P.sortOf y) (P.sortOf z))
     axioms := fun a ha => h.axioms a ha
     axioms_member := fun n => by
       obtain ⟨⟨a1, a2⟩, ⟨b1, b2⟩, ⟨c1, c2⟩⟩ := h.axioms_member _ (iriIdx_member (n + 1))

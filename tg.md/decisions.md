@@ -1706,3 +1706,45 @@ The language-tag decider is proven equal to the BCP 47 §2.1 grammar (`Bcp47.isW
 - motivated_by:: [[decisions#Recursive-descent N-Triples parser]] {weight: primary}
 - motivated_by:: [[constraints#Directional language-tagged strings]]
 - introduced_by:: [[changes#tighten-lexical-checks]]
+
+## Triple-term sorts keyed by component sorts
+
+A triple term's sort in a presentation is the table entry for the sorts of its three components, or the default triple sort when the key is not listed.
+
+**Context.** Every triple term had the one sort `tripleSort`, so a countermodel could not put two triple terms in different classes or relations. Three of the four negative tests of the W3C RDF 1.2 semantics suite were reported unknown for this reason.
+
+**Decision.** `Presentation.tripleSorts` maps keys `(s, p, o)` of component sorts to sorts of kind `triple`. `ttSort a b c` is the entry for the key, or `tripleSort`, and `sortOf (.tt x y z) = ttSort (sortOf x) (sortOf y) (sortOf z)` (`sortOf_tt`). `sden` and the indexed `sdenX` compute triple sorts the same way. `IT` stays the free constructor `tt`. Two alternatives were rejected. A sort per triple term would make the query search infinite. A finite quotient carrier would need a proof of `IT_inj` for each presentation.
+
+**Consequences.** Truth still depends only on sorts, so `holds_iff`, the lifting lemmas and every soundness theorem keep their statements. Triple terms whose components have the same sorts still share a sort; the finder gives every closure atom its own sort, so this does not arise for closure terms. All four negative triple-term tests of the suite are refuted.
+
+- motivated_by:: [[constraints#Triple-term denotation]] {weight: primary}
+- motivated_by:: [[decisions#Countermodels as finite presentations]]
+- amends:: [[decisions#Sort-level conditions with lifting lemmas]]
+- introduced_by:: [[changes#add-triple-term-sorts]]
+
+## A default triple sort for unlisted keys
+
+The field `tripleSort` stays, as the sort of every triple term whose key is not in the table, so a countermodel written before the table existed reads and checks as it did.
+
+**Context.** The carrier has infinitely many triple terms, and a table can list only finitely many keys.
+
+**Decision.** Unlisted keys get `tripleSort`. `Canonical.build` never lists the key of the representative triple term `repTriple`, so the default sort carries the facts that every unlisted triple term needs, as the other default sorts do for unlisted IRIs and literals. The JSON form writes `tripleSorts` only when the table is not empty, and reads a missing one as empty. A required entry for every key was rejected: that is `n³` entries for `n` sorts.
+
+**Consequences.** Every recorded countermodel reads with an empty table and keeps its verdict, and renders byte for byte as before.
+
+- motivated_by:: [[decisions#Canonical presentation from the closure]] {weight: primary}
+- introduced_by:: [[changes#add-triple-term-sorts]]
+
+## Conditions over triple terms are checked on every triple sort
+
+`TripleOK` and the RDFS proposition condition range over the default and every table triple sort, not only over the sorts that some triple term inhabits.
+
+**Context.** RDF 1.2 Semantics §9 puts every `IT x y z` in the class of `rdfs:Proposition`, and RDF 1.2 Semantics §5 puts it in IR. With one triple sort, one fact covered every triple term.
+
+**Decision.** `TripleOK` requires every sort in `tripleSortList` to have kind `triple` and be a resource. The new `TripleSortsOK` requires every key component below `n` and no key listed twice. `RDFSSorts.proposition` is `∀ k ∈ tripleSortList, E type k Proposition`, and `isRDFS_of` discharges it through `ttSort_mem`. Checking only keys `(a, b, c)` with `IR a`, `IP b` and `IR c` was rejected: it costs `n³` checks, and checking every triple sort only rejects more.
+
+**Consequences.** No inhabitation proof is needed, as for the other sort-level conditions. A table sort that is not typed `rdfs:Proposition` is rejected under `rdfs` with "RDFS: triple terms are rdfs:Proposition".
+
+- motivated_by:: [[constraints#RDF 1.2 RDFS conditions]] {weight: primary}
+- motivated_by:: [[decisions#Sort-level conditions with lifting lemmas]]
+- introduced_by:: [[changes#add-triple-term-sorts]]

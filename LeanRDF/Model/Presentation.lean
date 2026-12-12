@@ -223,8 +223,10 @@ structure Presentation where
   otherSort : Nat
   /-- Literals with a sort of their own (values: tags lowercased). -/
   overrides : List (Literal × Nat)
-  /-- The sort of every triple term. -/
+  /-- The default triple sort: the sort of every triple term whose key is not in `tripleSorts`. -/
   tripleSort : Nat
+  /-- Triple sorts keyed by the sorts of the three components `(s, p, o)`. -/
+  tripleSorts : List ((Nat × Nat × Nat) × Nat) := []
   /-- `IEXT` over sorts: `(p, s, o)`. -/
   ext : List (Nat × Nat × Nat)
   /-- The sorts of the blank nodes of the data. -/
@@ -254,11 +256,20 @@ that no `IL` produces: one whose tag is not lowercase, or an ill-typed `xsd:stri
 def sortOfLit (l : Literal) : Nat :=
   if litNormal l then (P.overrides.lookup l).getD (P.defaultOf (kindOfLit l)) else 0
 
-/-- The sort of an element. A `base` index out of range, or of a non-base sort, falls back to 0. -/
+-- @tg: implements:: [[openspec:countermodels#Triple-term sort table]]
+/-- The sort of a triple term with component sorts `a`, `b`, `c`: its entry in the table, or the
+default triple sort. -/
+def ttSort (a b c : Nat) : Nat := (P.tripleSorts.lookup (a, b, c)).getD P.tripleSort
+
+/-- The triple sorts: the default and every table sort. -/
+def tripleSortList : List Nat := P.tripleSort :: P.tripleSorts.map (·.2)
+
+/-- The sort of an element. A `base` index out of range, or of a non-base sort, falls back to 0.
+A triple term's sort is keyed by the sorts of its components. -/
 def sortOf : CDom → Nat
   | .base i => if i < P.n ∧ P.kind i = .base then i else 0
   | .lit l => P.sortOfLit l
-  | .tt _ _ _ => P.tripleSort
+  | .tt x y z => P.ttSort (sortOf x) (sortOf y) (sortOf z)
 
 /-- The sort index of an IRI. -/
 def iriIdx (i : IRI) : Nat :=
@@ -290,8 +301,13 @@ def LitsOK : Prop :=
   P.kind P.strSort = .string ∧ P.kind P.langSort = .lang ∧ P.kind P.dirSort = .dirLang ∧
     P.kind P.otherSort = .other ∧ ∀ k ∈ P.litDefaults, P.irB k = true
 
-/-- The triple sort has kind `triple` and is a resource. -/
-def TripleOK : Prop := P.kind P.tripleSort = .triple ∧ P.irB P.tripleSort = true
+/-- Every triple sort, the default and the table's, has kind `triple` and is a resource. -/
+def TripleOK : Prop := ∀ k ∈ P.tripleSortList, P.kind k = .triple ∧ P.irB k = true
+
+/-- The keys of the triple-sort table are in range, and no key is listed twice. -/
+def TripleSortsOK : Prop :=
+  (∀ e ∈ P.tripleSorts, e.1.1 < P.n ∧ e.1.2.1 < P.n ∧ e.1.2.2 < P.n) ∧
+    (P.tripleSorts.map (·.1)).Nodup
 
 /-- Each override is a value, its sort has the literal's kind and is a resource. -/
 def OverridesOK : Prop :=
@@ -312,6 +328,7 @@ instance : Decidable P.ZeroOK := by unfold ZeroOK; infer_instance
 instance : Decidable P.IrisOK := by unfold IrisOK; infer_instance
 instance : Decidable P.LitsOK := by unfold LitsOK; infer_instance
 instance : Decidable P.TripleOK := by unfold TripleOK; infer_instance
+instance : Decidable P.TripleSortsOK := by unfold TripleSortsOK; infer_instance
 instance : Decidable P.OverridesOK := by unfold OverridesOK; infer_instance
 -- Lean 4.37: `infer_instance` on the unfolded form exceeds `synthInstance.maxSize` (answer size
 -- doubles at each implication), so the bounded-quantifier instance is named.
@@ -325,23 +342,26 @@ structure WellFormed : Prop where
   iris : P.IrisOK
   lits : P.LitsOK
   triple : P.TripleOK
+  tripleSorts : P.TripleSortsOK
   overrides : P.OverridesOK
   litSorts : P.LitSortsUsed
   ext : P.ExtOK
   assign : P.AssignOK
 
 instance : Decidable P.WellFormed :=
-  decidable_of_iff (P.ZeroOK ∧ P.IrisOK ∧ P.LitsOK ∧ P.TripleOK ∧ P.OverridesOK ∧ P.LitSortsUsed ∧
-      P.ExtOK ∧ P.AssignOK)
-    ⟨fun ⟨a, b, c, d, e, f, g, h⟩ => ⟨a, b, c, d, e, f, g, h⟩,
-     fun h => ⟨h.zero, h.iris, h.lits, h.triple, h.overrides, h.litSorts, h.ext, h.assign⟩⟩
+  decidable_of_iff (P.ZeroOK ∧ P.IrisOK ∧ P.LitsOK ∧ P.TripleOK ∧ P.TripleSortsOK ∧ P.OverridesOK ∧
+      P.LitSortsUsed ∧ P.ExtOK ∧ P.AssignOK)
+    ⟨fun ⟨a, b, c, d, d', e, f, g, h⟩ => ⟨a, b, c, d, d', e, f, g, h⟩,
+     fun h => ⟨h.zero, h.iris, h.lits, h.triple, h.tripleSorts, h.overrides, h.litSorts, h.ext,
+       h.assign⟩⟩
 
 /-- The checks of well-formedness with their names, in order. -/
 def wfChecks : List (String × Bool) :=
   [("sort 0 is a base resource sort", decide P.ZeroOK),
    ("IRI sorts are in range, base, and resources or properties", decide P.IrisOK),
    ("literal default sorts have their kinds and are resources", decide P.LitsOK),
-   ("the triple sort has kind triple and is a resource", decide P.TripleOK),
+   ("triple sorts have kind triple and are resources", decide P.TripleOK),
+   ("triple-sort keys are in range and listed once", decide P.TripleSortsOK),
    ("overrides are values in resource sorts of their kind", decide P.OverridesOK),
    ("every literal sort is a default or an override sort", decide P.LitSortsUsed),
    ("IEXT relates resources by properties", decide P.ExtOK),
@@ -363,7 +383,7 @@ theorem wellFormed_of {P : Presentation} (h : failed? P.wfChecks = none) : P.Wel
   simp only [wfChecks, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp,
     forall_eq, decide_eq_true_eq] at a
   exact ⟨a.1, a.2.1, a.2.2.1, a.2.2.2.1, a.2.2.2.2.1, a.2.2.2.2.2.1, a.2.2.2.2.2.2.1,
-    a.2.2.2.2.2.2.2⟩
+    a.2.2.2.2.2.2.2.1, a.2.2.2.2.2.2.2.2⟩
 
 /-! ## Sorts of elements -/
 
@@ -413,6 +433,26 @@ theorem sortOfLit_not_normal {l : Literal} (hl : litNormal l = false) : P.sortOf
 theorem kindOfLit_ne_base (l : Literal) : kindOfLit l ≠ .base := by
   cases l <;> simp [kindOfLit] <;> split <;> simp
 
+/-- The sort of a triple term is `ttSort` of the sorts of its components. -/
+theorem sortOf_tt (x y z : CDom) :
+    P.sortOf (.tt x y z) = P.ttSort (P.sortOf x) (P.sortOf y) (P.sortOf z) := rfl
+
+/-- `ttSort` is the default or a table sort. -/
+theorem ttSort_mem (a b c : Nat) : P.ttSort a b c ∈ P.tripleSortList := by
+  unfold ttSort tripleSortList
+  cases h : P.tripleSorts.lookup (a, b, c) with
+  | none => exact .head _
+  | some k => exact .tail _ (List.mem_map.2 ⟨((a, b, c), k), lookup_mem h, rfl⟩)
+
+theorem kind_ttSort (hw : P.WellFormed) (a b c : Nat) : P.kind (P.ttSort a b c) = .triple :=
+  (hw.triple _ (ttSort_mem a b c)).1
+
+theorem irB_ttSort (hw : P.WellFormed) (a b c : Nat) : P.irB (P.ttSort a b c) = true :=
+  (hw.triple _ (ttSort_mem a b c)).2
+
+theorem kind_sortOf_tt (hw : P.WellFormed) (x y z : CDom) : P.kind (P.sortOf (.tt x y z)) = .triple :=
+  kind_ttSort hw _ _ _
+
 theorem sortOf_lt (hw : P.WellFormed) (x : CDom) : P.sortOf x < P.n := by
   cases x with
   | base i =>
@@ -425,10 +465,7 @@ theorem sortOf_lt (hw : P.WellFormed) (x : CDom) : P.sortOf x < P.n := by
     · rw [sortOfLit_not_normal hl]; exact hw.zero.1
     · apply lt_of_kind_ne
       rw [kind_sortOfLit hw hl]; exact kindOfLit_ne_base l
-  | tt => exact lt_of_kind_ne (by rw [show P.sortOf _ = P.tripleSort from rfl, hw.triple.1]; simp)
-
-theorem kind_sortOf_tt (hw : P.WellFormed) (x y z : CDom) : P.kind (P.sortOf (.tt x y z)) = .triple :=
-  hw.triple.1
+  | tt x y z => exact lt_of_kind_ne (by rw [kind_sortOf_tt hw]; simp)
 
 /-! ## Kind purity -/
 

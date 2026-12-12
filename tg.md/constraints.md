@@ -330,6 +330,7 @@ The propositions of an interpretation are the image of `IT`.
 - source:: RDF 1.2 Semantics §5 (Simple Interpretations), §5.1 (Blank nodes), §5.3; Candidate Recommendation Draft, 24 September 2026
 - constrains:: [[decisions#IT is part of SimpleInterp from the first change]] {strength: must}
 - constrains:: [[decisions#Small models become free triple-term extensions]] {strength: must}
+- constrains:: [[decisions#Triple-term sorts keyed by component sorts]] {strength: must}
 
 ## RDF 1.2 N-Triples grammar
 
@@ -415,6 +416,7 @@ The axioms are `rdf:reifies rdfs:domain rdfs:Resource`, `rdf:reifies rdfs:range 
 
 - source:: RDF 1.2 Semantics §9 (RDFS Interpretations)
 - constrains:: [[decisions#Propositions are the image of IT on its domain]] {strength: must}
+- constrains:: [[decisions#Conditions over triple terms are checked on every triple sort]] {strength: must}
 
 ## RDF 1.2 entailment patterns
 
@@ -473,4 +475,5 @@ The W3C RDF 1.2 semantics suite marks some tests as negative entailments: the da
 
 - source:: w3c/rdf-tests `rdf/rdf12/rdf-semantics/manifest.ttl`
 - constrains:: [[decisions#Canonical presentation from the closure]] {strength: must}
+- constrains:: [[decisions#Triple-term sorts keyed by component sorts]] {strength: must}
 

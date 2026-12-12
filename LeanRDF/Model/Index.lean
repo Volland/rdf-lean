@@ -47,6 +47,8 @@ structure Idx where
   byPO : Std.HashMap (Nat × Nat) (List (Nat × Nat × Nat))
   /-- The sorts of the overrides. -/
   ovSorts : Std.HashSet Nat
+  /-- `tripleSorts` as a map: the first sort of each key. -/
+  tripleSorts : Std.HashMap (Nat × Nat × Nat) Nat
 
 /-- The indexes of a presentation. -/
 def index (P : Presentation) : Idx where
@@ -58,6 +60,7 @@ def index (P : Presentation) : Idx where
   byPS := Index.groupBy (fun e => (e.1, e.2.1)) P.ext
   byPO := Index.groupBy (fun e => (e.1, e.2.2)) P.ext
   ovSorts := Std.HashSet.ofList (P.overrides.map (·.2))
+  tripleSorts := Index.assocMap P.tripleSorts
 
 namespace Idx
 
@@ -90,6 +93,9 @@ def sIX (i : IRI) : Nat := P.sortOf (.base (P.iriIdxX x i))
 def sortOfLitX (l : Literal) : Nat :=
   if litNormal l then (x.overrides[l]?).getD (P.defaultOf (kindOfLit l)) else 0
 
+/-- `ttSort` through the index. -/
+def ttSortX (a b c : Nat) : Nat := (x.tripleSorts[(a, b, c)]?).getD P.tripleSort
+
 /-- `sden` through the index. -/
 def sdenX (P : Presentation) (x : Idx) (σ : BlankNode → Nat) : Term → Option Nat
   | .iri i => some (P.sIX x i)
@@ -98,7 +104,7 @@ def sdenX (P : Presentation) (x : Idx) (σ : BlankNode → Nat) : Term → Optio
   | .triple s p o =>
     match P.sdenX x σ s, P.sdenX x σ p, P.sdenX x σ o with
     | some a, some b, some c =>
-      if P.irB a && P.ipB b && P.irB c then some P.tripleSort else none
+      if P.irB a && P.ipB b && P.irB c then some (P.ttSortX x a b c) else none
     | _, _, _ => none
 
 /-- `sHolds` through the index. -/
@@ -121,7 +127,8 @@ def wfChecksX : List (String × Bool) :=
   [("sort 0 is a base resource sort", decide P.ZeroOK),
    ("IRI sorts are in range, base, and resources or properties", decide P.IrisOK),
    ("literal default sorts have their kinds and are resources", decide P.LitsOK),
-   ("the triple sort has kind triple and is a resource", decide P.TripleOK),
+   ("triple sorts have kind triple and are resources", decide P.TripleOK),
+   ("triple-sort keys are in range and listed once", decide P.TripleSortsOK),
    ("overrides are values in resource sorts of their kind", decide P.OverridesOK),
    ("every literal sort is a default or an override sort",
       P.allSorts fun k => P.kind k == .base || P.kind k == .triple ||
@@ -186,7 +193,9 @@ def rdfsChecksX : List (String × Bool) :=
    ("RDFS: datatypes are subclasses of rdfs:Literal",
       let L := P.sIX x rdfs.Literal
       (x.withPO T DT).all fun e => x.E SC e.2.1 L),
-   ("RDFS: triple terms are rdfs:Proposition", x.E T P.tripleSort (P.sIX x rdfs.Proposition)),
+   ("RDFS: triple terms are rdfs:Proposition",
+      let Pn := P.sIX x rdfs.Proposition
+      P.tripleSortList.all fun k => x.E T k Pn),
    ("RDFS: the axiomatic triples", rdfsAxioms.all (P.holdsIX x)),
    ("RDFS: the axiomatic triples of rdf:_n",
       let D := P.sIX x rdfs.domain
@@ -210,12 +219,15 @@ theorem sIX_eq (i : IRI) : P.sIX P.index i = P.sI i := by
 theorem sortOfLitX_eq (l : Literal) : P.sortOfLitX P.index l = P.sortOfLit l := by
   simp only [sortOfLitX, sortOfLit, index, Index.getElem?_assocMap]
 
+theorem ttSortX_eq (a b c : Nat) : P.ttSortX P.index a b c = P.ttSort a b c := by
+  simp only [ttSortX, ttSort, index, Index.getElem?_assocMap]
+
 theorem sdenX_eq (σ : BlankNode → Nat) : ∀ t, P.sdenX P.index σ t = P.sden σ t
   | .iri i => by simp only [sdenX, sden, sIX_eq]; rfl
   | .bnode _ => rfl
   | .lit l => by simp only [sdenX, sden, sortOfLitX_eq]
   | .triple s p o => by
-    simp only [sdenX, sden, sdenX_eq σ s, sdenX_eq σ p, sdenX_eq σ o]
+    simp only [sdenX, sden, sdenX_eq σ s, sdenX_eq σ p, sdenX_eq σ o, ttSortX_eq]
     cases P.sden σ s <;> cases P.sden σ p <;> cases P.sden σ o <;> rfl
 
 theorem E_index (p s o : Nat) : (P.index).E p s o = decide (P.E p s o) := by
@@ -309,7 +321,7 @@ theorem rdfsChecksX_eq : P.rdfsChecksX P.index = P.rdfsChecks := by
   · simp [List.all_eq_true, mem_withP, mem_withPO, sIX_eq, E_index, and_imp, decide_eq_iff, and_assoc]
   · simp [List.all_eq_true, mem_withPO, sIX_eq, E_index, and_imp, decide_eq_iff]
   · simp [List.all_eq_true, mem_withPO, sIX_eq, E_index, and_imp, decide_eq_iff]
-  · simp [sIX_eq, E_index, decide_eq_iff]
+  · simp [List.all_eq_true, sIX_eq, E_index]
   · simp [List.all_eq_true, holdsIX_eq]
   · simp [List.all_eq_true, sIX_eq, E_index, and_assoc]
 

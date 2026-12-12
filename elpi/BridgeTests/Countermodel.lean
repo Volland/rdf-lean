@@ -48,6 +48,17 @@ private def nt (s : String) : Graph := (NTriples.parse s).toOption.getD (Graph.o
       contains out "The candidate countermodel was rejected: condition failed") s!"exit {code}\n{out}"
     expect (!contains out "REFUTED" && !contains out "not entailed") out
 
+-- @tg: verifies:: [[openspec:countermodels#Countermodel finder#The finder separates triple terms]] {level: integration}
+#eval show IO Unit from do
+  let g := nt "<http://example.org/a1> <http://example.org/p1> <<( <http://example.org/a> <http://example.org/b> <http://example.org/c> )>> .\n"
+  let q := nt "<http://example.org/a1> <http://example.org/p1> <<( <http://example.org/a> <http://example.org/b> <http://example.org/d> )>> .\n"
+  let P ← IO.ofExcept (findCountermodel .simple g q)
+  let s := P.sden (fun _ => 0)
+  let t1 := Term.triple (.iri ⟨"http://example.org/a"⟩) (.iri ⟨"http://example.org/b"⟩) (.iri ⟨"http://example.org/c"⟩)
+  let t2 := Term.triple (.iri ⟨"http://example.org/a"⟩) (.iri ⟨"http://example.org/b"⟩) (.iri ⟨"http://example.org/d"⟩)
+  expect (s t1 != s t2 && s t2 == some P.tripleSort) s!"same sort: {repr (s t1)} {repr (s t2)}"
+  expect (checkCountermodel .simple g q P).toBool s!"{repr (countermodelFailure .simple g q P 1000000)}"
+
 /-! ## The W3C RDF 1.2 semantics suite -/
 
 private def dir : System.FilePath := "BridgeTests/data/rdf12-semantics"
@@ -92,12 +103,11 @@ def runRefutations : IO (List String × List String × Nat) := do
 
 -- @tg: verifies:: [[openspec:countermodels#Negative entailment conformance#Negative tests are refuted or reported]] {level: e2e}
 -- @tg: verifies:: [[openspec:countermodels#Negative entailment conformance#Positive tests are never refuted]] {level: e2e}
+-- @tg: verifies:: [[openspec:countermodels#Negative entailment conformance#All four negative triple-term tests are refuted]] {level: e2e}
 /--
-info: (["triple-term-not-asserted (simple)"],
-  ["triple-terms-no-spurious (simple): the query holds under the assignment []",
-    "bnodes-in-triple-term-subject-and-object-fail (simple): the query holds under the assignment [_:x↦0]",
-    "constrained-bnodes-in-triple-term-fail (simple): the query holds under the assignment [_:x↦13]"],
-  16)
+info: (["triple-terms-no-spurious (simple)", "bnodes-in-triple-term-subject-and-object-fail (simple)",
+    "constrained-bnodes-in-triple-term-fail (simple)", "triple-term-not-asserted (simple)"],
+  [], 16)
 -/
 #guard_msgs in
 #eval runRefutations
