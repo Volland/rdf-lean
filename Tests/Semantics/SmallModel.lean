@@ -5,7 +5,7 @@ import LeanRDF
 
 One construction of concrete RDFS interpretations, used to show the semantics is not vacuous:
 the carrier is `Term`, every IRI denotes itself, literals denote themselves (with lowercased
-tags), a triple term's denotation `IT` is the triple term of the denotations, which is injective
+tags) except ill-typed `xsd:string` literals, which denote nothing, a triple term's denotation `IT` is the triple term of the denotations, which is injective
 because `Term` is closed under `Term.triple` (the free triple-term extension of tg.md decision
 "Small models become free triple-term extensions"), every element is a resource and a property, and every class has every element as a
 member except the two datatypes and a chosen set of *custom* classes. `rdfs:subClassOf` is
@@ -37,7 +37,7 @@ variable (P : Params)
 
 /-- `x ∈ ICEXT(c)`. -/
 def Ty (x c : Term) : Prop :=
-  if c = .iri xsd.string then ∃ s, x = .lit (.typed s xsd.string)
+  if c = .iri xsd.string then ∃ s, Xsd.isStringLexical s = true ∧ x = .lit (.typed s xsd.string)
   else if c = .iri rdf.langString then ∃ s t : String, x = .lit (.lang s t.toLower)
   else if c = .iri rdf.dirLangString then
     ∃ (s t : String) (d : Direction), x = .lit (.dirLang s t.toLower d)
@@ -85,6 +85,22 @@ def litVal : Literal → Literal
   | .dirLang s t d => .dirLang s t.toLower d
   | l => l
 
+/-- A literal that denotes: every literal but an ill-typed `xsd:string` (RDF 1.2 Semantics §7.1). -/
+def litDen : Literal → Bool
+  | .typed s dt => if dt = xsd.string then Xsd.isStringLexical s else true
+  | _ => true
+
+/-- The value of `xsd:string`: defined exactly on its lexical space. -/
+def strV (s : String) : Option Term :=
+  if Xsd.isStringLexical s then some (.lit (.typed s xsd.string)) else none
+
+theorem strV_some {s : String} {x : Term} :
+    strV s = some x ↔ Xsd.isStringLexical s = true ∧ x = .lit (.typed s xsd.string) := by
+  unfold strV
+  by_cases hs : Xsd.isStringLexical s = true
+  · simp only [hs, ite_true, Option.some.injEq, true_and]; exact eq_comm
+  · simp [hs]
+
 -- @tg: implements:: [[openspec:rdf-semantics#Semantics is not vacuous]]
 /-- The model as a D-interpretation. -/
 abbrev interp : DInterp where
@@ -93,7 +109,7 @@ abbrev interp : DInterp where
   IP := fun _ => True
   IEXT := IEXT P
   IS := Term.iri
-  IL := fun l => some (.lit (litVal l))
+  IL := fun l => if litDen l then some (.lit (litVal l)) else none
   IR_nonempty := ⟨.iri default, trivial⟩
   IEXT_wt := fun _ _ _ _ => ⟨trivial, trivial, trivial⟩
   IS_wt := fun _ => .inl trivial
@@ -116,13 +132,18 @@ abbrev interp : DInterp where
     simp only [Term.lit.injEq, Literal.dirLang.injEq] at h
     exact h
   IL_dirLang := fun _ _ _ => rfl
-  strVal := fun s => some (.lit (.typed s xsd.string))
+  strVal := strV
   strVal_inj := by
     intro s s' v h h'
-    rw [← h'] at h
-    simp only [Option.some.injEq, Term.lit.injEq, Literal.typed.injEq] at h
-    exact h.1
-  IL_str := fun _ => rfl
+    obtain ⟨-, rfl⟩ := strV_some.1 h
+    obtain ⟨-, h'⟩ := strV_some.1 h'
+    simp only [Term.lit.injEq, Literal.typed.injEq] at h'
+    exact h'.1
+  IL_str := fun s => by
+    show (if litDen (.typed s xsd.string) then _ else _) = strV s
+    by_cases hs : Xsd.isStringLexical s = true <;> simp [litDen, litVal, strV, hs]
+  strVal_lex := fun s hs => by simp [strV, hs]
+  strVal_lex_some := fun s hs => by simp [strV, hs]
 
 /-! ## Evaluating the definitions -/
 
@@ -184,7 +205,8 @@ theorem Ty_vocab {c : IRI} (hc : c ∈ universalClasses) (x : Term) : Ty P x (.i
     subst h
     revert hc; decide
 
-theorem Ty_string (x : Term) : Ty P x (.iri xsd.string) ↔ ∃ s, x = .lit (.typed s xsd.string) := by
+theorem Ty_string (x : Term) :
+    Ty P x (.iri xsd.string) ↔ ∃ s, Xsd.isStringLexical s = true ∧ x = .lit (.typed s xsd.string) := by
   simp [Ty]
 
 theorem Ty_langString (x : Term) :
@@ -239,10 +261,9 @@ theorem rdf : RDFConditions (interp P) where
     show True ↔ IEXT P (.iri rdf.type) x (.iri rdf.Property)
     rw [IEXT_type]; exact iff_of_true trivial (Ty_vocab P (by decide) x)
   string_class x := by
-    show IEXT P (.iri rdf.type) x (.iri xsd.string) ↔ ∃ s, some (Term.lit (.typed s xsd.string)) = some x
+    show IEXT P (.iri rdf.type) x (.iri xsd.string) ↔ ∃ s, strV s = some x
     rw [IEXT_type, Ty_string]
-    simp only [Option.some.injEq]
-    exact ⟨fun ⟨s, h⟩ => ⟨s, h.symm⟩, fun ⟨s, h⟩ => ⟨s, h.symm⟩⟩
+    simp only [strV_some]
   langString_class x := by
     show IEXT P (.iri rdf.type) x (.iri rdf.langString) ↔ ∃ s t : String, x = .lit (.lang s t.toLower)
     rw [IEXT_type, Ty_langString]

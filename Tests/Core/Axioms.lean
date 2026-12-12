@@ -40,3 +40,20 @@ the axioms of a theorem change. -/
 #guard_msgs in
 #print axioms LeanRDF.Triple.mk?_wellFormed
 
+
+/-- info: 'LeanRDF.DInterp.isWellTyped' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms LeanRDF.DInterp.isWellTyped
+
+/-- info: 'LeanRDF.DInterp.strVal_isSome_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms LeanRDF.DInterp.strVal_isSome_iff
+
+/-- info: 'LeanRDF.Cert.checkClash_sound_rdfs' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms LeanRDF.Cert.checkClash_sound_rdfs
+
+-- @tg: verifies:: [[openspec:rdf-core#Language tag conformance#The decider agrees with the grammar]] {level: unit}
+/-- info: 'LeanRDF.Bcp47.isWellFormed_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms LeanRDF.Bcp47.isWellFormed_iff

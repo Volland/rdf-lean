@@ -43,18 +43,27 @@ theorem ClashRule.SoundIn.mono {C C' : SimpleInterp → Prop} (h : ∀ I, C' I �
 /-! ## The datatype clash -/
 
 /-- Ill-typed `xsd:string` literals denote nothing (RDF 1.2 Semantics §7.1: `IL` is undefined
-on an ill-typed literal of a recognized datatype). `DInterp` states `IL` on `xsd:string` only
-through `strVal`, so this is assumed by the RDFS clash theorem rather than added to `DInterp`.
--- SIMPLIFICATION: [[simplifications#Well-typed strings as an assumption of the RDFS clash theorem]] -/
+on an ill-typed literal of a recognized datatype). Every D-interpretation has this property
+(`DInterp.isWellTyped`, from `DInterp.strVal_lex`); it is stated over `SimpleInterp` because the
+clash rules are sound in classes of simple interpretations. -/
 def SimpleInterp.WellTypedStrings (I : SimpleInterp) : Prop :=
   ∀ s, Xsd.isStringLexical s = false → I.IL (.typed s xsd.string) = none
 
 /-- A D-interpretation in which ill-typed `xsd:string` literals denote nothing. -/
 def DInterp.IsWellTyped (I : DInterp) : Prop := I.toSimpleInterp.WellTypedStrings
 
+/-- Every D-interpretation leaves ill-typed `xsd:string` literals without a value. -/
+theorem DInterp.isWellTyped (I : DInterp) : I.IsWellTyped := fun s hs => by
+  show I.IL (.typed s xsd.string) = none
+  rw [I.IL_str, I.strVal_lex s hs]
+
 /-- The interpretations of the RDFS clash rules: the core RDFS conditions and well-typed
 strings. -/
 def RDFSClashCore (I : SimpleInterp) : Prop := RDFSCore I ∧ I.WellTypedStrings
+
+/-- Every RDFS interpretation is an interpretation of the RDFS clash rules. -/
+theorem DInterp.IsRDFS.toClashCore {I : DInterp} (h : I.IsRDFS) : RDFSClashCore I.toSimpleInterp :=
+  ⟨h.toCore, I.isWellTyped⟩
 
 -- @tg: implements:: [[openspec:inconsistency#Datatype clash]]
 /-- An ill-typed `xsd:string` literal in object position: `?s ?p ?o` with `?o` ill-typed. -/

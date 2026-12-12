@@ -111,9 +111,9 @@ A clash certificate says the data has **no model**. It is a version-2 certificat
 |---|---|---|
 | `checkClash_sound_owl` | `owlRules`, `owlClashRules` | `¬ ∃ I : DInterp, I.IsOWL ∧ I.Satisfies g` |
 | `checkClash_sound_el` | `owlELRules`, `owlClashRules` | the same |
-| `checkClash_sound_rdfs` | `rdfsRules`, `[dClashString]` | `¬ ∃ I : DInterp, I.IsRDFS ∧ I.IsWellTyped ∧ I.Satisfies g` |
+| `checkClash_sound_rdfs` | `rdfsRules`, `[dClashString]` | `¬ ∃ I : DInterp, I.IsRDFS ∧ I.Satisfies g` |
 
-`checkClash_explodes_owl` derives `g.OWLEntails q` for every `q`. The RDFS clash is the one ill-typed literal over the recognized datatypes: an `xsd:string` containing U+0000, U+FFFE or U+FFFF. Its theorem assumes `IsWellTyped`, "ill-typed strings denote nothing", which RDF 1.2 Semantics §7.1 states for every D-interpretation and `DInterp` does not yet force. Only version 2 can carry a clash, so an older reader rejects it instead of misreading it.
+`checkClash_explodes_owl` derives `g.OWLEntails q` for every `q`. The RDFS clash is the one ill-typed literal over the recognized datatypes: an `xsd:string` containing U+0000, U+FFFE or U+FFFF. Its theorem needs no extra assumption. `DInterp` defines `strVal` exactly on the lexical space of `xsd:string` (`strVal_lex`, `strVal_lex_some`), as RDF 1.2 Semantics §7.1 does, so no D-interpretation gives such a string a value (`DInterp.isWellTyped`). Only version 2 can carry a clash, so an older reader rejects it instead of misreading it.
 
 ## Checking a certificate from the command line
 

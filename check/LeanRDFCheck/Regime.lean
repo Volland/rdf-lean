@@ -128,7 +128,7 @@ def Regime.clashRules? : Regime → Option (List ClashRule)
 
 /-- What an accepted clash certificate proves: the data has no model of the regime. -/
 def Regime.Inconsistent : Regime → Graph → Prop
-  | .rdfs, g => ¬ ∃ I : DInterp, I.IsRDFS ∧ I.IsWellTyped ∧ I.Satisfies g
+  | .rdfs, g => ¬ ∃ I : DInterp, I.IsRDFS ∧ I.Satisfies g
   | .owl, g | .el, g => ¬ ∃ I : DInterp, I.IsOWL ∧ I.Satisfies g
   | .simple, _ | .rdf, _ => True
 

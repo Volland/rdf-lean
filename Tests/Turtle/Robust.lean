@@ -45,4 +45,17 @@ private def nested (n : Nat) : String := Id.run do
 #guard errorOf (Turtle.parse "@prefix : <http://ex.org/> .\n:x :p \"été\" ; :q ( :a .") ==
   some "2:23: expected ')'"
 
+/-! ## Lexical checks -/
+
+-- @tg: verifies:: [[openspec:turtle#Lexical checks in Turtle and TriG#A resolved IRI is checked]] {level: unit}
+#guard (errorOf (Turtle.parse "@base <http://example/> . <a%zz> <p> <o> .")).map
+  (·.endsWith "IRI <http://example/a%zz> is not an RFC 3987 IRI: invalid path") == some true
+-- prefixed names are checked after expansion too
+#guard (errorOf (Turtle.parse "@prefix e: <http://example/> . e:s e:p e:a%zz .")).isSome
+
+-- @tg: verifies:: [[openspec:turtle#Lexical checks in Turtle and TriG#A malformed tag in Turtle is rejected]] {level: unit}
+#guard (errorOf (Turtle.parse "<http://example/s> <http://example/p> \"x\"@en-a-b .")).map
+  (·.endsWith "language tag 'en-a-b' is not well-formed (BCP 47)") == some true
+#guard (errorOf (TriG.parse "<http://example/g> { <http://example/s> <http://example/p> \"x\"@en-a-b . }")).isSome
+
 end LeanRDF.Tests.TurtleRobust

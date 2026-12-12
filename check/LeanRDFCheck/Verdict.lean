@@ -153,7 +153,7 @@ def Report.toText (r : Report) : String := Id.run do
     out := out ++ s!"Verdict: PROVEN. The verified checker accepted the certificate under {rg.name}: by {rg.theoremName}, the data {rg.entailsName} the query."
   | .inconsistent, some rg =>
     out := out ++ s!"Clash: {r.clash.getD ""}\n"
-    let model := if rg == .rdfs then "RDFS model with well-typed strings" else "OWL model"
+    let model := if rg == .rdfs then "RDFS model" else "OWL model"
     out := out ++ s!"Verdict: INCONSISTENT. The verified checker accepted the clash certificate under {rg.name}: by {rg.clashTheoremName}, the data has no {model}, so every query follows from it."
   | .refuted, some rg =>
     let thm := (rg.countermodel?.map (·.theoremName)).getD ""

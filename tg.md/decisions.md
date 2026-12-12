@@ -1255,7 +1255,7 @@ With three recognized datatypes, the only ill-typed literals are `xsd:string` li
 
 **Decision.** The design's fallback. `SimpleInterp.WellTypedStrings` and `DInterp.IsWellTyped` state that ill-typed strings denote nothing, and `checkClash_sound_rdfs` assumes it beside `IsRDFS`. `Xsd.isStringLexical` decides the lexical space, and the guard `illTypedString` has a `check_sound` case like every guard.
 
-**Consequences.** The RDFS clash theorem is about RDFS interpretations with well-typed strings, recorded as a simplification. When XSD values enter the semantics (roadmap F8), more clash rules only add to `rdfsClashRules`.
+**Consequences.** The RDFS clash theorem is about RDFS interpretations with well-typed strings, recorded as a simplification. When XSD values enter the semantics (roadmap F8), more clash rules only add to `rdfsClashRules`. Since [[changes#tighten-lexical-checks]], the fallback is no longer used: `DInterp` states §7.1 for `xsd:string` itself, and `checkClash_sound_rdfs` has no extra assumption ([[decisions#Ill-typed strings in every D-interpretation]]).
 
 - motivated_by:: [[constraints#Ill-typed literals have no denotation]] {weight: primary}
 - motivated_by:: [[constraints#RDF 1.2 RDF interpretations]]
@@ -1621,3 +1621,88 @@ Hash N-Degree Quads reads the orders of a group of related blank nodes by index,
 
 - motivated_by:: [[decisions#OWL 2 RL as sound rules over a subset of the RDF-Based conditions]] {weight: primary}
 - motivated_by:: [[constraints#OWL 2 RL rules]]
+
+## Ill-typed strings in every D-interpretation
+
+`DInterp` defines `strVal` exactly on the lexical space of `xsd:string`: `strVal_lex` makes an ill-typed string denote nothing, and `strVal_lex_some` makes every well-typed one denote.
+
+**Context.** RDF 1.2 Semantics §7.1 sets `IL("sss"^^xsd:string) = L2V(I(xsd:string))(sss)`, with `L2V` defined exactly on the lexical space. Before, nothing in `DInterp` said where `strVal` was `none`. `strVal ≡ none` was a `DInterp`, and an ill-typed string could have a value, so `checkClash_sound_rdfs` assumed `IsWellTyped`.
+
+**Decision.** Two fields, one per direction of §7.1. `DInterp.strVal_isSome_iff` follows from both, and `DInterp.isWellTyped` from `strVal_lex` and `IL_str`. `checkClash_sound_rdfs` states `¬ ∃ I : DInterp, I.IsRDFS ∧ I.Satisfies g` and gets `RDFSClashCore` from `DInterp.IsRDFS.toClashCore`. `Xsd.isXmlChar` and `Xsd.isStringLexical` moved to `LeanRDF/Core/Literal.lean`, so the semantics can use them. Rejected alternatives:
+- `strVal_lex` alone: it leaves `strVal ≡ none` as a `DInterp`, so the empty graph would not RDF-entail `_:b rdf:type xsd:string`.
+- A total `strVal` with an `if` in `IL_str`: ill-typed strings would have values in the class `xsd:string`.
+
+**Consequences.** For `D = {rdf:langString, rdf:dirLangString, xsd:string}`, `DEntails`, `RDFEntails` and `RDFSEntails` now quantify over the D-interpretations of the spec, and their theorems keep their text. Rule soundness is stated over `SimpleInterp` predicates that do not mention `strVal`, so it is unchanged. The RDFS clash theorem is strictly stronger. `leanrdf-check` reports an RDFS inconsistency as "no RDFS model".
+
+- motivated_by:: [[constraints#Ill-typed literals have no denotation]] {weight: primary}
+- motivated_by:: [[constraints#RDF 1.2 RDF interpretations]]
+- amends:: [[decisions#The datatype clash is about xsd:string only]] {note: "the fallback is no longer used"}
+- introduced_by:: [[changes#tighten-lexical-checks]]
+
+## Ill-typed strings get sort 0 in presentations
+
+In a presentation, an ill-typed `xsd:string` literal is not a value: `litNormal` is false for it, so its carrier element has sort 0, and `IL`, `sden` and `strVal` are undefined on it.
+
+**Context.** `Presentation.dinterp` had a total `strVal` and `IL l := some (lit (normLit l))`. That model is not a `DInterp` once `strVal_lex` holds.
+
+**Decision.** `litDenotes` is false exactly on ill-typed strings. `IL l` is `some (lit (normLit l))` when `litDenotes l` holds, and `none` otherwise. `dinterp` sets `strVal s := if isStringLexical s then some (lit (typed s xsd:string)) else none`. `kind_string_iff` now names the well-typed strings. The finder in `Canonical.lean` gives an ill-typed string no sort. The checker then rejects a countermodel for a graph that contains one by naming the triple that does not hold, not by calling the presentation malformed. A new sort kind for ill-typed strings was rejected: nothing may be in it, so sort 0 does the job.
+
+**Consequences.** The lifting lemmas changed in one place, the same one that handles non-lowercase tags. A graph with an ill-typed string has no countermodel, which is correct, since it has no model.
+
+- motivated_by:: [[decisions#Countermodels as finite presentations]] {weight: primary}
+- introduced_by:: [[changes#tighten-lexical-checks]]
+
+## The small model and the OWL model follow
+
+The vacuity model of `Tests/Semantics/SmallModel.lean` gives no value to ill-typed strings, and its class `xsd:string` contains only well-typed ones. The OWL test model is built on it and re-proves with no edits.
+
+**Context.** [[decisions#The datatype clash is about xsd:string only]] chose its fallback because these models had a total `strVal`, and reworking the OWL model's proofs looked costly.
+
+**Decision.** `litDen` and `strV` give the small model both new fields. `Ty x xsd:string` requires a lexical string. No OWL condition mentions literals, so `isOWL` and the sample models in `owl/OwlTests/Model.lean` needed no change. No proof uses `native_decide`.
+
+**Consequences.** The stronger `DInterp` is still satisfiable, by kernel proofs, as [[decisions#Semantics tested against vacuity]] requires.
+
+- motivated_by:: [[decisions#Semantics tested against vacuity]] {weight: primary}
+- motivated_by:: [[decisions#The extended model stays a model]]
+- introduced_by:: [[changes#tighten-lexical-checks]]
+
+## Lexical checks at the syntax boundary
+
+IRIs and language tags are checked where text becomes terms and where terms become text: in the N-Triples, N-Quads, Turtle and TriG parsers and in the canonical serializers. `IRI` and `Literal` stay unvalidated structures.
+
+**Context.** RDF 1.2 Concepts requires RFC 3987 IRIs (§3.2) and BCP 47 well-formed tags (§3.4). The parsers checked the N-Triples `IRIREF` characters and a scheme prefix, and subtag lengths.
+
+**Decision.**
+- **Parsers:** each rejects an IRI that `Rfc3987.check` rejects, after relative resolution and prefix expansion in Turtle and TriG. The error names the IRI and the failing part. Each also rejects a tag that `Bcp47.isWellFormed` rejects.
+- **Serializers:** `isWritableIRI` and `isLangTag` delegate to the same checks.
+- **Speed:** an IRI the parser's interner has seen before is not checked again.
+
+A subtype for `IRI` was rejected: every vocabulary constant, every term producer in seven packages and the Elpi bridge's decoder would carry a proof.
+
+**Consequences.** Terms built in Lean code stay unchecked, recorded in [[simplifications#Lexical checks only at the syntax boundary]]. The W3C N-Triples, N-Quads, Turtle and TriG suites, RDF 1.1 and 1.2, still pass in full. Timings of `leanrdf-io-bench` on 200,000 triples, 5 runs each, on 2026-12-12:
+- With about 2,000 distinct IRIs, N-Triples parsing is unchanged at about 430 ms.
+- In a worst case, where one triple in three introduces a new IRI with a query and a fragment (71,000 distinct IRIs), N-Triples parsing goes from about 635 ms to 860 ms and Turtle from about 1,370 ms to 1,670 ms.
+
+Checking every occurrence instead of each new IRI cost 2,110 and 2,910 ms on the worst case. Caching checked tags gained nothing measurable, so tags are checked at every occurrence.
+
+- motivated_by:: [[constraints#IRIs are RFC 3987 IRIs]] {weight: primary}
+- motivated_by:: [[constraints#Directional language-tagged strings]]
+- amends:: [[decisions#Literals are typed or language-tagged]] {note: "IRIs and tags are checked by the parsers and serializers, not by the types"}
+- introduced_by:: [[changes#tighten-lexical-checks]]
+
+## BCP 47 proven, RFC 3987 tested
+
+The language-tag decider is proven equal to the BCP 47 §2.1 grammar (`Bcp47.isWellFormed_iff`); the RFC 3987 §2.2 IRI recognizer `Rfc3987.check` is tested on vectors, not proven.
+
+**Context.** A language-tag grammar is small and regular. The RFC 3987 grammar has about forty productions, IPv6 and IPvFuture literals among them.
+
+**Decision.**
+- **Tags:** `langtag` and `privateuse` are written as a transition table over lowercased subtags (`Bcp47.trans`), one entry per production, with an inductive `Run`. The 26 grandfathered tags are a list. `runB` tries every transition, so `isWellFormed_iff` is an induction with no disjointness lemma, and its axioms are `propext`, `Classical.choice` and `Quot.sound`.
+- **IRIs:** the recognizer names the part that fails (`scheme`, `userinfo`, `host`, `IP literal`, `port`, `path`, `query`, `fragment`). `IPv4address` is not checked on its own, since its strings are `ireg-name` strings.
+- **Rejected:** proving the IRI recognizer, which is large for a check that does not affect soundness; and a regular expression, which is not proven either and gives no failing part.
+
+**Consequences.** The tag rule of the parsers is a theorem. IRI conformance rests on the tests in `Tests/Core/Rfc3987.lean` (RFC 3986 §1.1.2 and RFC 3987 §3.1 examples) and on the W3C suites. Only well-formedness is checked; BCP 47 validity (§2.2.9: the registry, duplicate variants) is out of scope, as RDF 1.2 asks for well-formedness only.
+
+- motivated_by:: [[decisions#Recursive-descent N-Triples parser]] {weight: primary}
+- motivated_by:: [[constraints#Directional language-tagged strings]]
+- introduced_by:: [[changes#tighten-lexical-checks]]

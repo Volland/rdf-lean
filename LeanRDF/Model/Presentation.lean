@@ -170,14 +170,33 @@ def normLit : Literal → Literal
   | .lang s t => .lang s t.toLower
   | .dirLang s t d => .dirLang s t.toLower d
 
-/-- A literal is a value when its tag is lowercase. -/
+/-- A literal that denotes in every D-interpretation: every literal but an ill-typed
+`xsd:string` (RDF 1.2 Semantics §7.1), which no `IL` gives a value. -/
+def litDenotes : Literal → Bool
+  | .typed s dt => if dt = xsd.string then Xsd.isStringLexical s else true
+  | .lang _ _ => true
+  | .dirLang _ _ _ => true
+
+/-- A literal is a value when it denotes and its tag is lowercase. -/
 def litNormal : Literal → Bool
-  | .typed _ _ => true
+  | .typed s dt => litDenotes (.typed s dt)
   | .lang _ t => t.toLower == t
   | .dirLang _ t _ => t.toLower == t
 
-theorem litNormal_normLit (l : Literal) : litNormal (normLit l) = true := by
-  cases l <;> simp [normLit, litNormal, toLower_toLower]
+theorem litDenotes_normLit (l : Literal) : litDenotes (normLit l) = litDenotes l := by
+  cases l <;> rfl
+
+theorem litNormal_normLit {l : Literal} (h : litDenotes l = true) : litNormal (normLit l) = true := by
+  cases l with
+  | typed s dt => exact h
+  | lang => simp [normLit, litNormal, toLower_toLower]
+  | dirLang => simp [normLit, litNormal, toLower_toLower]
+
+theorem litDenotes_of_normal {l : Literal} (h : litNormal l = true) : litDenotes l = true := by
+  cases l with
+  | typed s dt => exact h
+  | lang => rfl
+  | dirLang => rfl
 
 theorem kindOfLit_normLit (l : Literal) : kindOfLit (normLit l) = kindOfLit l := by
   cases l <;> rfl
@@ -231,7 +250,7 @@ def defaultOf : SortKind → Nat
   | _ => P.otherSort
 
 /-- The sort of a literal element: its override, or its kind's default; sort 0 for a literal
-whose tag is not lowercase, which no `IL` produces. -/
+that no `IL` produces: one whose tag is not lowercase, or an ill-typed `xsd:string`. -/
 def sortOfLit (l : Literal) : Nat :=
   if litNormal l then (P.overrides.lookup l).getD (P.defaultOf (kindOfLit l)) else 0
 
@@ -413,9 +432,10 @@ theorem kind_sortOf_tt (hw : P.WellFormed) (x y z : CDom) : P.kind (P.sortOf (.t
 
 /-! ## Kind purity -/
 
-/-- The elements of `string` sorts are exactly the `xsd:string` literals. -/
+/-- The elements of `string` sorts are exactly the well-typed `xsd:string` literals. -/
 theorem kind_string_iff (hw : P.WellFormed) (x : CDom) :
-    P.kind (P.sortOf x) = .string ↔ ∃ s, x = .lit (.typed s xsd.string) := by
+    P.kind (P.sortOf x) = .string ↔
+      ∃ s, Xsd.isStringLexical s = true ∧ x = .lit (.typed s xsd.string) := by
   cases x with
   | base i => simp [kind_sortOf_base hw]
   | tt => simp [kind_sortOf_tt hw]
@@ -423,11 +443,19 @@ theorem kind_string_iff (hw : P.WellFormed) (x : CDom) :
     show P.kind (P.sortOfLit l) = _ ↔ _
     cases l with
     | typed s dt =>
-      rw [kind_sortOfLit hw rfl]
-      simp only [kindOfLit, CDom.lit.injEq, Literal.typed.injEq]
-      by_cases h : dt = xsd.string
-      · simp [h]
-      · simp [h]
+      cases hl : litNormal (.typed s dt)
+      · rw [sortOfLit_not_normal hl]
+        simp only [hw.zero.2.1, reduceCtorEq, false_iff, not_exists, CDom.lit.injEq,
+          Literal.typed.injEq, not_and]
+        rintro s' hs' rfl rfl
+        simp [litNormal, litDenotes, hs'] at hl
+      · rw [kind_sortOfLit hw hl]
+        simp only [kindOfLit, CDom.lit.injEq, Literal.typed.injEq]
+        by_cases h : dt = xsd.string
+        · subst h
+          have : Xsd.isStringLexical s = true := by simpa [litNormal, litDenotes] using hl
+          simp [this]
+        · simp [h]
     | lang s t =>
       cases hl : litNormal (.lang s t)
       · rw [sortOfLit_not_normal hl]; simp [hw.zero.2.1]
@@ -447,7 +475,9 @@ theorem kind_lang_iff (hw : P.WellFormed) (x : CDom) :
     show P.kind (P.sortOfLit l) = _ ↔ _
     cases l with
     | typed s dt =>
-      rw [kind_sortOfLit hw rfl]; simp only [kindOfLit]; split <;> simp
+      cases hl : litNormal (.typed s dt)
+      · rw [sortOfLit_not_normal hl]; simp [hw.zero.2.1]
+      · rw [kind_sortOfLit hw hl]; simp only [kindOfLit]; split <;> simp
     | lang s t =>
       cases hl : litNormal (.lang s t)
       · rw [sortOfLit_not_normal hl]
@@ -474,7 +504,9 @@ theorem kind_dirLang_iff (hw : P.WellFormed) (x : CDom) :
     show P.kind (P.sortOfLit l) = _ ↔ _
     cases l with
     | typed s dt =>
-      rw [kind_sortOfLit hw rfl]; simp only [kindOfLit]; split <;> simp
+      cases hl : litNormal (.typed s dt)
+      · rw [sortOfLit_not_normal hl]; simp [hw.zero.2.1]
+      · rw [kind_sortOfLit hw hl]; simp only [kindOfLit]; split <;> simp
     | lang s t =>
       cases hl : litNormal (.lang s t)
       · rw [sortOfLit_not_normal hl]; simp [hw.zero.2.1]

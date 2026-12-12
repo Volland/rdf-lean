@@ -30,6 +30,22 @@ theorem string_literal_value (I : DInterp) (s s' : String) (v : I.Dom)
 theorem lang_literal_denotes (I : DInterp) (s t : String) : (I.IL (.lang s t)).isSome := by
   rw [I.IL_lang]; rfl
 
+-- @tg: verifies:: [[openspec:rdf-semantics#D-interpretations#Ill-typed strings have no value]] {level: unit}
+theorem ill_typed_string_no_value (I : DInterp) : I.IL (.typed "a\x00b" xsd.string) = none := by
+  rw [I.IL_str]; exact I.strVal_lex _ (by simp [Xsd.isStringLexical, Xsd.isXmlChar])
+
+example (I : DInterp) : I.IsWellTyped := I.isWellTyped
+
+-- @tg: verifies:: [[openspec:rdf-semantics#D-interpretations#Well-typed strings always denote]] {level: unit}
+theorem well_typed_string_denotes (I : DInterp) :
+    (I.IL (.typed "ab" xsd.string)).isSome ∧ (I.IL (.typed "" xsd.string)).isSome := by
+  rw [I.IL_str, I.IL_str]; exact ⟨I.strVal_lex_some _ (by simp [Xsd.isStringLexical, Xsd.isXmlChar]), I.strVal_lex_some _ (by simp [Xsd.isStringLexical])⟩
+
+/-- So every RDF interpretation puts a value in the class `xsd:string`. -/
+example (I : DInterp) (h : I.IsRDF) : ∃ x, I.InClass x (I.IS xsd.string) := by
+  obtain ⟨x, hx⟩ := Option.isSome_iff_exists.1 (I.strVal_lex_some "" (by simp [Xsd.isStringLexical]))
+  exact ⟨x, (h.string_class x).2 ⟨"", hx⟩⟩
+
 -- @tg: verifies:: [[openspec:rdf-semantics#RDF interpretations#Properties are resources]] {level: unit}
 theorem property_is_resource (I : DInterp) (h : I.IsRDF) (x : I.Dom) (hx : I.IP x) : I.IR x :=
   RDFConditions.IP_IR h hx

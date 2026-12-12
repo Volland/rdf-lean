@@ -138,7 +138,7 @@ def clashVerdict (g : Graph) (a : Args) (closure : Closure) (out : String) :
       let c2 ← bind g (Graph.ofList []) a a.profile.clashTheorem cert
       IO.FS.writeFile p c2.render
       out := out ++ s!"Clash certificate written to {p}\n"
-    let model := if a.profile == .owl then "OWL model" else "RDFS model with well-typed strings"
+    let model := if a.profile == .owl then "OWL model" else "RDFS model"
     out := out ++ s!"Verdict: INCONSISTENT. The verified checker accepted the clash: by {a.profile.clashTheorem}, the data has no {model}, so every query follows from it. No entailment is reported."
     return some (4, out)
 

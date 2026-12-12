@@ -8,7 +8,7 @@ public import LeanRDF.Model.Presentation
 
 `Presentation.interp` is a `SimpleInterp` over `CDom`, and `Presentation.dinterp` a `DInterp`:
 - `IS` sends an IRI to the base element of its sort;
-- `IL l` is the literal itself, tags lowercased;
+- `IL l` is the literal itself, tags lowercased, and undefined on an ill-typed `xsd:string`;
 - `IT` is the free constructor `tt`;
 - IR, IP and `IEXT` are read off the sort tables through `sortOf`.
 
@@ -41,14 +41,15 @@ theorem sortOf_IS (hw : P.WellFormed) (i : IRI) : P.sortOf (P.IS i) = P.iriIdx i
   exact sortOf_base_of h1 h2
 
 -- @tg: implements:: [[openspec:countermodels#Presentation interpretations]]
-/-- The simple interpretation of a well-formed presentation. -/
+/-- The simple interpretation of a well-formed presentation. An ill-typed `xsd:string` literal
+denotes nothing (RDF 1.2 Semantics §7.1); every other literal denotes itself, tags lowercased. -/
 def interp (P : Presentation) (hw : P.WellFormed) : SimpleInterp where
   Dom := CDom
   IR x := P.irB (P.sortOf x) = true
   IP x := P.ipB (P.sortOf x) = true
   IEXT p x y := (P.sortOf p, P.sortOf x, P.sortOf y) ∈ P.ext
   IS := P.IS
-  IL l := some (.lit (normLit l))
+  IL l := if litDenotes l then some (.lit (normLit l)) else none
   IR_nonempty := ⟨.base 0, by
     show P.irB (P.sortOf (.base 0)) = true
     rw [sortOf_base_of hw.zero.1 hw.zero.2.1]; exact hw.zero.2.2⟩
@@ -57,10 +58,15 @@ def interp (P : Presentation) (hw : P.WellFormed) : SimpleInterp where
     show P.irB (P.sortOf (P.IS i)) = true ∨ P.ipB (P.sortOf (P.IS i)) = true
     rw [sortOf_IS hw]; exact (hw.iris _ (P.iriIdx_mem i)).2.2
   IL_wt l x h := by
-    cases h
+    have hd : litDenotes l = true := by
+      cases hl : litDenotes l
+      · simp [hl] at h
+      · rfl
+    simp only [hd, ite_true, Option.some.injEq] at h
+    subst h
     show P.irB (P.sortOfLit (normLit l)) = true
     unfold sortOfLit
-    rw [ite_eq_left (litNormal_normLit l)]
+    rw [ite_eq_left (litNormal_normLit hd)]
     cases hl : P.overrides.lookup (normLit l) with
     | some k => exact (hw.overrides _ (lookup_mem hl)).2.2
     | none =>
@@ -73,7 +79,8 @@ def interp (P : Presentation) (hw : P.WellFormed) : SimpleInterp where
   IT_wt _ _ _ _ _ _ := hw.triple.2
   IT_inj x y z x' y' z' _ _ _ _ _ _ h := by cases h; exact ⟨rfl, rfl, rfl⟩
 
-/-- The D-interpretation of a well-formed presentation: literal values are the literals. -/
+/-- The D-interpretation of a well-formed presentation: literal values are the literals, and
+`strVal` is defined exactly on the lexical space of `xsd:string`. -/
 def dinterp (P : Presentation) (hw : P.WellFormed) : DInterp where
   toSimpleInterp := P.interp hw
   langVal s t := .lit (.lang s t)
@@ -82,12 +89,17 @@ def dinterp (P : Presentation) (hw : P.WellFormed) : DInterp where
   dirLangVal s t d := .lit (.dirLang s t d)
   dirLangVal_inj s t d s' t' d' h := by cases h; exact ⟨rfl, rfl, rfl⟩
   IL_dirLang _ _ _ := rfl
-  strVal s := some (.lit (.typed s xsd.string))
+  strVal s := if Xsd.isStringLexical s then some (.lit (.typed s xsd.string)) else none
   strVal_inj s s' v h h' := by
-    have e : (some (CDom.lit (.typed s xsd.string)) : Option CDom) = some (.lit (.typed s' xsd.string)) :=
-      h.trans h'.symm
-    cases e; rfl
-  IL_str _ := rfl
+    by_cases hs : Xsd.isStringLexical s = true <;> by_cases hs' : Xsd.isStringLexical s' = true <;>
+      simp only [hs, hs', ite_true, reduceCtorEq, Bool.false_eq_true, ite_false] at h h'
+    rw [← h'] at h
+    cases h; rfl
+  IL_str s := by
+    show (if litDenotes (.typed s xsd.string) then _ else _) = _
+    by_cases hs : Xsd.isStringLexical s = true <;> simp [litDenotes, normLit, hs] <;> rfl
+  strVal_lex s hs := by simp [hs]
+  strVal_lex_some s hs := by simp only [hs, ite_true]; rfl
 
 /-! ## Truth over sorts -/
 
@@ -96,7 +108,7 @@ triple term does not denote. -/
 def sden (P : Presentation) (σ : BlankNode → Nat) : Term → Option Nat
   | .iri i => some (P.sortOf (P.IS i))
   | .bnode b => some (σ b)
-  | .lit l => some (P.sortOfLit (normLit l))
+  | .lit l => if litDenotes l then some (P.sortOfLit (normLit l)) else none
   | .triple s p o =>
     match P.sden σ s, P.sden σ p, P.sden σ o with
     | some a, some b, some c =>
@@ -114,7 +126,12 @@ theorem den_some (hw : P.WellFormed) {A : BlankNode → CDom} :
       P.sden (fun b => P.sortOf (A b)) t = some (P.sortOf x)
   | .iri i, x, h => by cases h; rfl
   | .bnode b, x, h => by cases h; rfl
-  | .lit l, x, h => by cases h; rfl
+  | .lit l, x, h => by
+    show (if litDenotes l then _ else _) = _
+    have h : (if litDenotes l then some (CDom.lit (normLit l)) else none) = some x := h
+    split at h
+    · cases h; simp [*]; rfl
+    · cases h
   | .triple s p o, x, h => by
     obtain ⟨a, b, c, hs, hp, ho, ha, hb, hc, rfl⟩ := (P.interp hw).denote_triple.mp h
     have es := den_some hw hs
@@ -131,7 +148,13 @@ theorem sden_some (hw : P.WellFormed) {A : BlankNode → CDom} :
       ∃ x, (P.interp hw).denote A t = some x ∧ P.sortOf x = k
   | .iri i, k, h => by cases h; exact ⟨_, rfl, rfl⟩
   | .bnode b, k, h => by cases h; exact ⟨_, rfl, rfl⟩
-  | .lit l, k, h => by cases h; exact ⟨_, rfl, rfl⟩
+  | .lit l, k, h => by
+    simp only [sden] at h
+    split at h
+    · rename_i hd
+      cases h
+      exact ⟨.lit (normLit l), show (if litDenotes l then _ else _) = _ by simp only [hd]; rfl, rfl⟩
+    · cases h
   | .triple s p o, k, h => by
     simp only [sden] at h
     split at h
