@@ -34,7 +34,7 @@ export PATH="$PWD/leanrdf-$V-$P/bin:$PATH"
 leanrdf-check --data university.nt --query query.nt --cert cert.json --json
 ```
 
-`gh attestation verify` checks the SLSA build provenance that the release workflow records: that the tarball was built by `.github/workflows/release.yaml` of this repository, from the tagged commit.
+`gh attestation verify` checks the SLSA build provenance that the release workflow records: that the tarball was built by `.github/workflows/release.yaml` of this repository, from the tagged commit. The same workflow runs, without publishing, on every pull request, so the steps that build a release are tested before it is tagged.
 
 The executables link Lean's runtime statically. On Linux they need only the C library (glibc) and its companions; on macOS only `libc++` and `libSystem`, which every Mac has. The macOS executables are signed ad hoc, not notarized: a tarball downloaded with a browser may need `xattr -d com.apple.quarantine bin/*`; one downloaded with `gh` or `curl` does not.
 

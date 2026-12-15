@@ -73,6 +73,7 @@ class ArgumentMapping(unittest.TestCase):
              "--axioms", "r.n3", "--json"])
 
     # @tg: verifies:: [[openspec:domain-rules#Domain rules option#The wrappers take axioms]] {level: unit}
+    # @tg: verifies:: [[openspec:distribution#Language wrappers#The wrappers pass axioms]] {level: unit}
     def test_axioms(self):
         self.assertEqual(
             leanrdf.command_line("entail", {"data": "d.nt", "query": "q.nt", "axioms": "r.n3"}),

@@ -502,3 +502,10 @@ Capabilities `certificates`, `certificate-check`, `entailment-decision`, `mcp-se
 
 - status:: archived
 
+## rehearse-release-on-prs
+
+N10 of roadmap §9: the release workflow rehearses on every pull request to `main` and weekly on `main`, so a release-only step fails before a tag instead of after it, as v0.13.0's did.
+
+Capability `distribution`: the requirement "Release workflow" gains the triggers, and "Release rehearsal" is new. Implemented on `feat/rehearse-release`: two triggers, pull-request-only cancellation and short artifact retention in `.github/workflows/release.yaml`, and their checks in `scripts/check_release.py`. See the amendment (N10) of [[decisions#Publish only on a tag push]].
+
+- status:: proposed

@@ -3107,9 +3107,12 @@ Each release platform gets one tarball of stripped executables that link only th
 
 **Amendment (v0.12.0).** Publishing 0.11.0, ghcr.io twice dropped the connection mid-push (`EOF`) after the layers had uploaded; a re-run of the failed job published it. The push now retries each tag up to five times with a growing pause; layers already uploaded are skipped on retry.
 
+**Amendment (N10).** The v0.13.0 tag run failed in the assurance step, which nothing ran before a tag, and left a release with no files. The workflow now also runs on every pull request to `main` and weekly on `main`. These rehearsals run every build step and publish nothing: `PUBLISH` and the publish guard are unchanged, and both are false for these events. Only pull-request rehearsals may be cancelled. Rejected: a copy of the steps in `ci.yaml`, which would drift; a path filter, since a Lean change can break `scripts/dist.sh` too and a run takes about seven minutes.
+
 - motivated_by:: [[decisions#Dual licence, CI and a tagged release]] {weight: primary}
 - motivated_by:: [[decisions#Layers as packages in one repository]] {weight: secondary, note: "one version, one tag, one set of assets"}
 - introduced_by:: [[changes#add-distribution]]
+- introduced_by:: [[changes#rehearse-release-on-prs]] {date: "2026-12-15"}
 
 ## A container image without an entrypoint
 

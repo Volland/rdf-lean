@@ -210,6 +210,9 @@ def check_mcp_package():
 # @tg: implements:: [[openspec:distribution#Tag publishing]] {note: "enforces the publish job of .github/workflows/release.yaml"}
 # @tg: verifies:: [[openspec:distribution#Tag publishing#A tag push attaches the tarballs]] {level: integration}
 # @tg: verifies:: [[openspec:distribution#Container image#The image runs a checker without Lean]] {level: integration}
+# @tg: implements:: [[openspec:distribution#Release rehearsal]] {note: "enforces the triggers and concurrency of .github/workflows/release.yaml"}
+# @tg: verifies:: [[openspec:distribution#Release rehearsal#A pull request rehearses the release]] {level: integration}
+# @tg: verifies:: [[openspec:distribution#Release rehearsal#A rehearsal publishes nothing]] {level: integration}
 def check_release_workflow():
     s, errs = read(".github/workflows/release.yaml"), []
     for needle in ('tags: ["v*"]', "workflow_dispatch:", "dry_run:", "default: true",
@@ -224,6 +227,21 @@ def check_release_workflow():
                    "leanrdf-check --data university.nt --query query-kurt-person.nt --cert kurt-person.json --json"):
         if needle not in s:
             errs.append(f"release.yaml lacks `{needle}`")
+    # rehearsals: every pull request to main and a weekly run on main build everything a tag run
+    # builds and publish nothing; the PUBLISH expression and the publish guard above stay verbatim
+    triggers = s.split("\non:\n", 1)[-1].split("\npermissions:", 1)[0]
+    for needle in ("pull_request:\n    branches: [main]", "schedule:\n    - cron:"):
+        if needle not in triggers:
+            errs.append(f"release.yaml lacks the rehearsal trigger `{needle.splitlines()[0]}`")
+    publish = ("PUBLISH: ${{ (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || "
+               "(github.event_name == 'workflow_dispatch' && inputs.dry_run == false && "
+               "(startsWith(github.ref, 'refs/tags/v') || startsWith(inputs.tag, 'v'))) }}")
+    if publish not in s:
+        errs.append("release.yaml: PUBLISH must stay true for a tag push or a publishing dispatch only")
+    if "cancel-in-progress: ${{ github.event_name == 'pull_request' }}" not in s:
+        errs.append("release.yaml: only pull-request rehearsals may be cancelled")
+    if "--dry-run" in s.split("Assurance pack (Linux only)", 1)[-1].split("- uses:", 1)[0]:
+        errs.append("release.yaml: the assurance pack must be generated, not a dry run, in every run")
     # publishing permissions are granted to the publishing jobs, never to the whole workflow
     top = s.split("\njobs:", 1)[0]
     if "write" in top.split("permissions:", 1)[-1].split("\n\n", 1)[0]:
