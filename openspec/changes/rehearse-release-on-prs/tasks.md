@@ -5,8 +5,8 @@
 
 ## 2. Prove it on this pull request
 
-- [ ] 2.1 The pull request of this change runs the release workflow: both tarball legs, the assurance pack and the image succeed, and `attach to the GitHub release` is skipped
-- [ ] 2.2 Check that the run uploaded no release asset and pushed no image (the latest release and `ghcr.io/volland/rdf-lean:latest` are unchanged)
+- [x] 2.1 The pull request of this change runs the release workflow: both tarball legs, the assurance pack and the image succeed, and `attach to the GitHub release` is skipped
+- [x] 2.2 Check that the run uploaded no release asset and pushed no image (the latest release and `ghcr.io/volland/rdf-lean:latest` are unchanged)
 
 ## 3. Docs and graph
 
