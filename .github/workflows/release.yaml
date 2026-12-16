@@ -8,12 +8,20 @@
 # The Linux leg also builds the assurance pack (scripts/assurance.py), attached and attested like
 # the tarballs as leanrdf-<version>-assurance.tar.gz.
 # Every other run is a dry run: the tarballs are workflow artifacts and the image is not pushed.
+# Every pull request to main, and main once a week, gets such a dry run, a rehearsal: every
+# release-only step (dist.sh, the smoke test, the assurance pack with a generated trust manifest,
+# the image) runs before a tag, which a failed run cannot be repaired on (v0.13.0).
 # The contract this workflow keeps is checked by scripts/check_release.py.
 name: Release
 
 on:
   push:
     tags: ["v*"]
+  # rehearsals: publish nothing (PUBLISH and the publish job's guard are false for these events)
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "17 5 * * 3"
   workflow_dispatch:
     inputs:
       dry_run:
@@ -30,7 +38,8 @@ permissions:
 
 concurrency:
   group: release-${{ github.ref }}
-  cancel-in-progress: false
+  # a newer push to a pull request cancels its rehearsal; a publishing run is never cancelled
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   # the tag a publishing run is for: the `tag` input, else the ref
@@ -86,6 +95,8 @@ jobs:
             dist/*.tar.gz
             dist/*.tar.gz.sha256
           if-no-files-found: error
+          # the publish job reads them in the same run; a rehearsal's are only for looking at a failure
+          retention-days: ${{ env.PUBLISH == 'true' && 30 || 3 }}
 
   image:
     name: container image

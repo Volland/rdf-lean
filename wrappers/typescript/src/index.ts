@@ -276,6 +276,7 @@ export interface CheckArgs {
  */
 export const check = (args: CheckArgs, options?: RunOptions) => call("check", { ...args }, options);
 
+// @tg: implements:: [[openspec:distribution#Wrapper explanations]]
 /** Arguments of `explain`: a certificate, or a countermodel. */
 export interface ExplainArgs {
   data: string;

@@ -273,6 +273,7 @@ def check_countermodel(*, data: PathLike, query: PathLike, countermodel: PathLik
                 regime=regime, datatypes=datatypes, axioms=axioms, **opts)
 
 
+# @tg: implements:: [[openspec:distribution#Wrapper explanations]]
 def explain(*, data: PathLike, query: Optional[PathLike] = None, cert: Optional[PathLike] = None,
             countermodel: Optional[PathLike] = None, regime: Optional[str] = None,
             datatypes: Optional[Sequence[str]] = None, axioms: Optional[PathLike] = None,

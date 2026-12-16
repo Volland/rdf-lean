@@ -147,6 +147,8 @@ The fuzzer found seven LeanRDF bugs, all fixed with regression tests: unchecked 
 | datalog | builds CertifyingDatalog at `crosscheck/datalog/REV` (cached, 60 minutes at most) and runs `crosscheck/datalog/check-corpus.sh` on `check/CheckTests/data/datalog.tsv` |
 | trust | `scripts/trust-prebuild.sh`, `lake build` and `lake test` in `trust/`, `leanrdf-trust manifest` against the lock, `scripts/trust-digests.sh`, and the manifest uploaded as an artifact |
 
+`.github/workflows/release.yaml` also runs on every pull request to `main` and weekly on `main`, as a rehearsal of the release: it builds and smoke-tests the Linux and macOS tarballs, runs the Python wrapper tests against them, builds the assurance pack with a generated trust manifest, and builds and runs the container image. It publishes nothing; only a pushed tag `v*` does. A release-only step that breaks shows up on the pull request, not after the tag.
+
 `.github/workflows/fuzz-oxilite.yaml` runs weekly (and by hand): it builds oxilite at `fuzz/OXILITE_REV`, caches it, runs `scripts/fuzz.sh` with the week as seed (`YYYYWW`) for at most 60 minutes, and uploads `fuzz/report.md`, `fuzz/report-certs.md` and the new corpus cases.
 
 `.github/workflows/pages.yml` builds this site with `python3 site/build.py` and publishes it on pushes that change `site/`.

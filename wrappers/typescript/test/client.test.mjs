@@ -65,6 +65,7 @@ test("argument mapping: regime", () => {
 });
 
 // @tg: verifies:: [[openspec:domain-rules#Domain rules option#The wrappers take axioms]] {level: unit}
+// @tg: verifies:: [[openspec:distribution#Language wrappers#The wrappers pass axioms]] {level: unit}
 test("argument mapping: axioms", () => {
   assert.deepEqual(
     leanrdf.commandLine("entail", { data: "d.nt", query: "q.nt", axioms: "r.n3" }),

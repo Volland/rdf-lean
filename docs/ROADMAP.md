@@ -340,7 +340,9 @@ Two related lessons from the same releases:
 
 **Why it is worth it.** The release is the artifact that auditors and users actually consume (§F12), and each failure so far was found only after tagging. A scheduled or per-PR dispatch of `release.yaml` with `dry_run: true`, building the full assurance pack, would have caught the v0.13.0 failure before the tag. It costs CI time and no design work.
 
-**Effort.** Low: a workflow trigger and a path filter.
+**Effort.** Low: a workflow trigger. A run took about seven minutes for v0.14.0, so no path filter is needed.
+
+**Status.** In progress as `rehearse-release-on-prs` (2026-12-15).
 
 #### N4 · Canonicity beyond first-degree hashes (2.45)
 
