@@ -2,7 +2,9 @@
 
 Notable changes to LeanRDF, newest first. Each release is tagged `vX.Y.Z`; the milestone behind each entry is in `tg.md/changes.md` and its OpenSpec change under `openspec/changes/archive/`.
 
-## Unreleased
+## 0.14.1 — 2026-12-16
+
+Release rehearsals (N10, `rehearse-release-on-prs`). No library, checker or command line changes; every package is at version 0.14.1. This is the first release whose release-only steps ran on its own pull request before the tag.
 
 ### Changed
 

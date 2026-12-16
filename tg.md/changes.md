@@ -508,4 +508,4 @@ N10 of roadmap §9: the release workflow rehearses on every pull request to `mai
 
 Capability `distribution`: the requirement "Release workflow" gains the triggers, and "Release rehearsal" is new. Implemented on `feat/rehearse-release`: two triggers, pull-request-only cancellation and short artifact retention in `.github/workflows/release.yaml`, and their checks in `scripts/check_release.py`. See the amendment (N10) of [[decisions#Publish only on a tag push]].
 
-- status:: proposed
+- status:: archived
