@@ -40,7 +40,7 @@ The released executables SHALL run with no Lean toolchain installed: they SHALL 
 - **THEN** no `lean`, `lake` or `elan` is on the test PATH; `leanrdf-check` reports `proven` (exit 0) on a recorded certificate and `input-error` (exit 3) on a missing file, `leanrdf-decide` `refuted` (5), `leanrdf-shacl` `rejected` (1), `leanrdf-sparql` `proven` (0); and `leanrdf-mcp` answers `initialize` and a `tools/call` of `check` with a proven verdict
 
 ### Requirement: Release workflow
-`.github/workflows/release.yaml` SHALL run on a push of a tag `v*` and on `workflow_dispatch` with an input `dry_run`, true by default. It SHALL build and smoke-test tarballs on `ubuntu-latest` (x86_64) and `macos-latest` (arm64) with the pinned toolchain, installed as CI installs it, and upload each as a workflow artifact. Its actions SHALL use majors that run on Node 24.
+`.github/workflows/release.yaml` SHALL run on a push of a tag `v*`, on `workflow_dispatch` with an input `dry_run`, true by default, on every pull request to `main`, and once a week on `main`. It SHALL build and smoke-test tarballs on `ubuntu-latest` (x86_64) and `macos-latest` (arm64) with the pinned toolchain, installed as CI installs it, and upload each as a workflow artifact. Its actions SHALL use majors that run on Node 24.
 
 #### Scenario: Only a tag push publishes
 - **WHEN** the workflow runs on a pull request branch by `workflow_dispatch` with `dry_run` true
@@ -107,3 +107,14 @@ The Python and TypeScript wrappers SHALL offer `explain` (`leanrdf-check --expla
 #### Scenario: The wrappers explain
 - **WHEN** `explain` is called on the subclass chain, the NDA certificate with `axioms`, a tampered certificate and Dave's countermodel, and `check` with `minimize` on the padded certificate
 - **THEN** the explanation has 9 steps, the NDA assumptions are both rules, the tampered certificate gives `rejected` with no explanation, one triple is false in the model, and `minimized` is 12 → 9; a non-Boolean `minimize` raises before anything runs
+
+### Requirement: Release rehearsal
+A run of the release workflow for a pull request or on its weekly schedule SHALL be a rehearsal: it SHALL run every build step a tag run runs (both tarballs and their smoke test, the Python wrapper tests, the assurance pack with a generated trust manifest, and building and running the container image), and SHALL publish nothing. A newer push to the same pull request SHALL cancel its running rehearsal; a publishing run SHALL never be cancelled.
+
+#### Scenario: A pull request rehearses the release
+- **WHEN** a pull request to `main` is opened or updated
+- **THEN** the release workflow runs the `binaries` jobs for Linux and macOS, including the assurance pack without `--dry-run`, and the `image` job, and the `publish` job is skipped
+
+#### Scenario: A rehearsal publishes nothing
+- **WHEN** `scripts/check_release.py` runs
+- **THEN** `release.yaml` has the `pull_request` and `schedule` triggers, the publishing guards are unchanged, and cancellation applies to pull requests only

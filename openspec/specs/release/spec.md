@@ -158,3 +158,10 @@ CI SHALL build and test `check/` and run its example.
 #### Scenario: Release v0.14.0 exists
 - **WHEN** the release page of `Volland/rdf-lean` is opened
 - **THEN** `v0.14.0` is listed with its notes, its tarballs and its assurance pack, after `v0.13.1`
+
+### Requirement: Release rehearsal release
+`v0.14.1` SHALL be tagged on `main` after `rehearse-release-on-prs` is archived, and published as a GitHub release whose notes say that the release workflow now rehearses on every pull request and weekly, and that no library, checker or command line changed. It SHALL be the first release whose release-only steps ran on its own pull request before the tag. The release workflow SHALL attach the Linux and macOS tarballs, the assurance pack and `SHA256SUMS` to it.
+
+#### Scenario: Release v0.14.1 exists
+- **WHEN** the release page of `Volland/rdf-lean` is opened
+- **THEN** `v0.14.1` is listed with its notes, its tarballs and its assurance pack, after `v0.14.0`
