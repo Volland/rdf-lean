@@ -11,7 +11,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "site" / "content"
 OUT = ROOT / "_site"
-BASE = "/rdf-lean"  # GitHub Pages project path
+# The site is served at the root of its custom domain (the Pages setting), so links have no prefix.
+BASE = ""
 REPO = "https://github.com/Volland/rdf-lean"
 
 # ---------------------------------------------------------------- markdown
@@ -210,7 +211,7 @@ def section(dirname, label, title, intro, desc):
             f"<article>{md(body)}</article>{pn}", f"/{dirname}/", desc=m.get("summary", ""),
             extra_nav=toc(m["slug"])))
 
-SITE = "https://volland.github.io" + BASE
+SITE = "https://rdf-lean.lean4knowledge.com" + BASE
 
 def blog():
     """The blog: dated posts, newest first, with an index and an Atom feed."""
