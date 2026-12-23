@@ -28,6 +28,7 @@ partial def Path.toTurtle : Path → String
   | .zeroOrMore p => s!"[ sh:zeroOrMorePath {p.toTurtle} ]"
   | .oneOrMore p => s!"[ sh:oneOrMorePath {p.toTurtle} ]"
   | .zeroOrOne p => s!"[ sh:zeroOrOnePath {p.toTurtle} ]"
+  | .extended p _ _ => (Term.iri p).toNTriples
 
 /-- One result in Turtle. -/
 def Result.toTurtle (r : Result) : String :=

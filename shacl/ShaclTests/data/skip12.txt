@@ -1,5 +1,5 @@
 # W3C SHACL 1.2 Core tests that ShaclTests.W3C skips: test key and reason.
-# Reasons: condition, target-where, at-risk, severity-default; pending while add-shacl12-core lands.
+# Reasons: condition, target-where, at-risk, severity-default.
 misc/condition-001 condition
 misc/condition-002 condition
 misc/condition-003 condition
@@ -13,8 +13,6 @@ misc/condition-010 condition
 misc/condition-011 condition
 misc/severity-004 severity-default
 misc/severity-005 severity-default
-property/defaultValue-001 pending
 property/singleLine-001 at-risk
-property/values-001 pending
 targets/targetWhere-001 target-where
 validation-reports/conformance-disallows-001 severity-default

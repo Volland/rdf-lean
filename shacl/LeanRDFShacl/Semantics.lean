@@ -21,6 +21,10 @@ variable (G : Graph)
 value nodes for a property shape. -/
 def VN : Option Path → Term → Term → Prop
   | none, x, y => y = x
+  -- constant `sh:values` are added to what the path reaches; `sh:defaultValue` stands in when
+  -- that leaves nothing (SHACL 1.2 §6.9.4)
+  | some (.extended p e d), x, y =>
+    ⟨x, .iri p, y⟩ ∈ G ∨ e = some y ∨ (e = none ∧ (∀ z, ⟨x, .iri p, z⟩ ∉ G) ∧ d = some y)
   | some p, x, y => ValueNode G p x y
 
 /-- `v` is a SHACL instance of `c` (§3.2): it has a type that is `c` or a subclass of `c` in
@@ -63,7 +67,7 @@ def SameKey (props : List IRI) (v w : Term) : Prop :=
 /-- `r` reifies the triple of the focus node, the path and a value: `r rdf:reifies <<( x p v )>>`
 in the data graph, for a predicate path `p`. -/
 def Reifies (path : Option Path) (x v r : Term) : Prop :=
-  ∃ p, path = some (.pred p) ∧ ⟨r, .iri rdf.reifies, .triple x (.iri p) v⟩ ∈ G
+  ∃ p, path.bind Path.predicate = some p ∧ ⟨r, .iri rdf.reifies, .triple x (.iri p) v⟩ ∈ G
 
 -- @tg: implements:: [[openspec:shacl12-core#Property pairs over paths]]
 /-- A component that refers to no shape holds at a focus node (§4), given the shape's path. -/

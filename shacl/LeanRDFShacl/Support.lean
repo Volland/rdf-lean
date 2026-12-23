@@ -44,12 +44,13 @@ def readProperties : List IRI :=
    sh.qualifiedValueShape, sh.qualifiedMinCount, sh.qualifiedMaxCount,
    sh.qualifiedValueShapesDisjoint, sh.closed, sh.ignoredProperties, sh.hasValue, sh.in,
    sh.minListLength, sh.maxListLength, sh.uniqueMembers, sh.uniqueValuesFor,
-   sh.someValue, sh.memberShape, sh.reifierShape, sh.reificationRequired]
+   sh.someValue, sh.memberShape, sh.reifierShape, sh.reificationRequired,
+   sh.values, sh.defaultValue]
 
 /-- Properties of a shape that do not affect validation: those of SHACL §2.3.2 and the
 annotations SHACL 1.2 Core §6.11 adds. -/
 def nonValidating : List IRI :=
-  ["name", "description", "order", "group", "defaultValue",
+  ["name", "description", "order", "group",
    "intent", "agentInstruction", "codeIdentifier", "codeType", "unit"].map sh.iri
 
 /-- The properties a shape has at most one value of: with two, the reader would pick one, or
@@ -57,12 +58,13 @@ SHACL's syntax rules call the shape ill-formed. -/
 def singleValued : List IRI :=
   [sh.severity, sh.datatype, sh.nodeKind, sh.flags, sh.closed, sh.uniqueLang,
    sh.qualifiedValueShapesDisjoint, sh.uniqueMembers,
-   sh.reificationRequired]
+   sh.reificationRequired, sh.values, sh.defaultValue]
 
 /-- The targets and constraint parameters: a node with one of them is a shape (SHACL 1.2 §2),
 typed or not. -/
 def shapeProperties : List IRI :=
-  (readProperties.filter fun p => ![sh.path, sh.deactivated, sh.severity, sh.message].contains p) ++
+  (readProperties.filter fun p =>
+    ![sh.path, sh.deactivated, sh.severity, sh.message, sh.values, sh.defaultValue].contains p) ++
     [sh.iri "target", sh.iri "targetWhere"]
 
 /-- The severities of the SHACL 1.2 default conformance. -/
@@ -117,7 +119,7 @@ def isTrue (t : Term) : Bool := t == .lit (.typed "true" ⟨Xsd.ns ++ "boolean"�
 /-- The properties of a shape that are no parameters: targets, path and the shape's settings. -/
 def structural : List IRI :=
   [sh.targetNode, sh.targetClass, sh.targetSubjectsOf, sh.targetObjectsOf, sh.path,
-   sh.deactivated, sh.severity, sh.message]
+   sh.deactivated, sh.severity, sh.message, sh.values, sh.defaultValue]
 
 /-- Whether a reifier of a triple with predicate `p` may have the property `q`: any parameter,
 also one LeanRDF does not implement, may be deactivated, and one it reads may have a severity

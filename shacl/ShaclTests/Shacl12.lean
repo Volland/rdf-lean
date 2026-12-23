@@ -279,4 +279,34 @@ private def counts : String := "ex:S sh:targetNode ex:x ; sh:property [ sh:path 
 -- @tg: verifies:: [[openspec:shacl12-core#Every severity counts#A debug result fails validation]] {level: unit}
 #guard severities "ex:S sh:targetNode ex:x ; sh:class ex:C {| sh:severity sh:Debug |} ." "" == [("Class", "Debug")]
 
+/-! ## Constant extra and default values -/
+
+private def adult : String := "ex:S sh:targetNode ex:x ; sh:property [ sh:path ex:age ; sh:defaultValue 0 ;
+  sh:minCount 1 ; sh:minInclusive 18 ] ."
+
+private def int (n : Nat) : String := s!"\"{n}\"^^<http://www.w3.org/2001/XMLSchema#integer>"
+
+-- @tg: verifies:: [[openspec:shacl12-core#Constant extra and default values#A default value is validated]] {level: unit}
+#guard reports adult "" [("MinInclusive", int 0)]
+
+-- @tg: verifies:: [[openspec:shacl12-core#Constant extra and default values#A default value is not used beside a value]] {level: unit}
+#guard reports adult "ex:x ex:age 20 ." []
+
+-- @tg: verifies:: [[openspec:shacl12-core#Constant extra and default values#A computed default is refused]] {level: unit}
+#guard refused "ex:S sh:targetNode ex:x ; sh:property [ sh:path ex:p ; sh:defaultValue [ sh:path ex:q ] ] ."
+  "shacl#defaultValue>"
+#guard refused "ex:S sh:targetNode ex:x ; sh:values ex:a ." "shacl#values>"
+#guard refused "ex:S sh:targetNode ex:x ; sh:property [ sh:path [ sh:inversePath ex:p ] ; sh:values ex:a ] ."
+  "shacl#values>"
+#guard refused "ex:S sh:targetNode ex:x ; sh:property [ sh:path ex:p ; sh:values ex:a, ex:b ] ." "shacl#values>"
+
+-- the constant is a value beside the path's, once, and a node the data does not have
+#guard reports "ex:S sh:targetNode ex:x ; sh:property [ sh:path ex:p ; sh:values ex:new ; sh:maxCount 1 ] ."
+  "ex:x ex:p ex:old ." [("MaxCount", "")]
+#guard reports "ex:S sh:targetNode ex:x ; sh:property [ sh:path ex:p ; sh:values ex:new ; sh:maxCount 1 ] ."
+  "ex:x ex:p ex:new ." []
+-- and it is validated by a referenced shape there
+#guard reports "ex:S sh:targetNode ex:x ; sh:property [ sh:path ex:p ; sh:values ex:new ; sh:node ex:T ] .
+  ex:T sh:class ex:C ." "" [("Node", ex "new")]
+
 end LeanRDF.Shacl.Tests12

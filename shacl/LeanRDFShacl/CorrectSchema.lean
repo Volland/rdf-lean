@@ -425,21 +425,33 @@ theorem mem_readNodes {path : Option Path} {c : RComponent} {x v : Term} :
         ((listX_iff X).1 e).det h ▸ hv⟩
   cases c <;> simp only [readNodes, ReadsAt, mem_vals, List.mem_flatMap, members, mem_reifiersX]
 
-/-- A component reads shapes at its focus node or at terms of the data graph. -/
+/-- A component reads shapes at its focus node, at terms of the data graph or at constants of
+its path. -/
 theorem ReadsAt.ends {path : Option Path} {c : RComponent} {x v : Term}
-    (h : ReadsAt G path c x v) : x = v ∨ v ∈ graphTerms G := by
-  have value : ∀ w, VN G path x w → x = w ∨ w ∈ graphTerms G := by
+    (h : ReadsAt G path c x v) : x = v ∨ v ∈ graphTerms G ∨ v ∈ (path.map Path.constants).getD [] := by
+  have value : ∀ w, VN G path x w →
+      x = w ∨ w ∈ graphTerms G ∨ w ∈ (path.map Path.constants).getD [] := by
     intro w hw
     cases path with
     | none => exact .inl (Eq.symm hw)
-    | some p => exact hw.ends.imp id And.right
+    | some p =>
+      have plain : ValueNode G p x w → x = w ∨ w ∈ graphTerms G ∨ w ∈ p.constants :=
+        fun h => h.ends.imp id fun h => .inl h.2
+      cases p with
+      | extended q e d =>
+        rcases hw with hw | hw | ⟨-, -, hw⟩
+        · exact .inr (.inl (List.mem_flatMap.2 ⟨_, Graph.mem_toList.2 hw,
+            List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)⟩))
+        · exact .inr (.inr (List.mem_append_left _ (Option.mem_toList.2 hw)))
+        · exact .inr (.inr (List.mem_append_right _ (Option.mem_toList.2 hw)))
+      | _ => exact plain hw
   cases c with
   | memberShape j =>
     obtain ⟨w, -, ms, hl, hm⟩ := h
-    exact .inr (hl.mem_terms _ hm)
+    exact .inr (.inl (hl.mem_terms _ hm))
   | reifierShape j required =>
     obtain ⟨w, -, p, -, hr⟩ := h
-    exact .inr (List.mem_flatMap.2 ⟨_, Graph.mem_toList.2 hr, List.mem_cons_self⟩)
+    exact .inr (.inl (List.mem_flatMap.2 ⟨_, Graph.mem_toList.2 hr, List.mem_cons_self⟩))
   | _ => exact value v h
 
 theorem mem_depsX {x v : Term} {i j : Nat} :
@@ -477,7 +489,15 @@ theorem length_domPairs (seeds : List (Term × Nat)) :
 theorem mem_domainX_of_graph {x : Term} (h : x ∈ graphTerms G) : x ∈ domainX X σ := by
   unfold domainX
   rw [X.terms_eq]
-  exact List.mem_append.2 (.inl (mem_uniq.2 h))
+  exact List.mem_append_left _ (List.mem_append_left _ (mem_uniq.2 h))
+
+theorem mem_domainX_of_constant {x : Term} {i : Nat} (hi : i < σ.size)
+    (h : x ∈ ((σ.get i).path.map Path.constants).getD []) : x ∈ domainX X σ := by
+  unfold domainX
+  refine List.mem_append.2 (.inr (List.mem_flatMap.2 ⟨σ.get i, ?_, h⟩))
+  have hi' : i < σ.shapes.size := hi
+  simp only [Schema.get, Array.getD, hi', ↓reduceDIte]
+  exact Array.getElem_mem_toList hi'
 
 theorem domPairs_closed (seeds : List (Term × Nat)) :
     ∀ a ∈ domPairs X σ seeds, ∀ b ∈ depsX X σ a, b ∈ domPairs X σ seeds := by
@@ -485,9 +505,10 @@ theorem domPairs_closed (seeds : List (Term × Nat)) :
   obtain ⟨c, hc, hv, p, hp⟩ := (mem_depsX X σ).1 hb
   obtain ⟨hx, -⟩ := (mem_domPairs X σ).1 ha
   refine (mem_domPairs X σ).2 ⟨?_, lt_bound σ hc hp⟩
-  rcases hv.ends with rfl | hv
+  rcases hv.ends with rfl | hv | hv
   · exact hx
   · exact .inr (mem_domainX_of_graph X σ hv)
+  · exact .inr (mem_domainX_of_constant X σ (Schema.lt_of_mem_comps σ hc) hv)
 
 /-- The pairs the computation covers hold the seeds and are closed. -/
 theorem universeX_spec {seeds : List (Term × Nat)} (hs : ∀ p ∈ seeds, p.2 < σ.bound) :

@@ -182,6 +182,20 @@ private def propertiesByClass : List (Term × IRI) :=
     (← (o sh.targetSubjectsOf).mapM iriOf).map .subjectsOf ++
     (← (o sh.targetObjectsOf).mapM iriOf).map .objectsOf ++ [.explicit n]
   let deactivated ← flagOf (o sh.deactivated)
+  -- @tg: implements:: [[openspec:shacl12-core#Constant extra and default values]]
+  let path ← match o sh.values, o sh.defaultValue with
+    | [], [] => pure path
+    | extra, fallback =>
+      if deactivated then pure path else
+      let what := (Term.iri (if extra.isEmpty then sh.defaultValue else sh.values)).toNTriples
+      let some (.pred p) := path
+        | throw s!"{n.toNTriples} has {what} and no sh:path that is an IRI"
+      for v in extra ++ fallback do
+        match v with
+        | .iri _ | .lit _ => pure ()
+        | _ => throw s!"{n.toNTriples} has {what} with the value {v.toNTriples}, which is no IRI or \
+            literal; LeanRDF does not evaluate node expressions"
+      pure (some (.extended p extra.head? fallback.head?))
   -- a reference to nothing constrains nothing: a misspelt name, unless it is `[]`
   let sub : Term → Except String Term := fun s => do
     unless deactivated do
@@ -266,7 +280,7 @@ private def propertiesByClass : List (Term × IRI) :=
     throw s!"{n.toNTriples} has sh:reificationRequired and no sh:reifierShape"
   for s in o sh.reifierShape do
     unless deactivated do
-      unless (match path with | some (.pred _) => true | _ => false) do
+      unless (path.bind Path.predicate).isSome do
         throw s!"{n.toNTriples} has sh:reifierShape and no sh:path that is an IRI"
     comps := comps.push (.reifierShape (← sub s) required,
       (sh.reifierShape, s) :: triples sh.reificationRequired)

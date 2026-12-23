@@ -25,12 +25,57 @@ variable {G : Graph} (X : GIdx G)
 theorem mem_vals {path : Option Path} {x v : Term} : v ∈ vals X path x ↔ VN G path x v := by
   cases path with
   | none => simp [vals, VN]
-  | some p => rw [vals, valueNodesX_eq]; exact valueNodes_iff
+  | some p =>
+    have plain : v ∈ valueNodesX X p x ↔ ValueNode G p x v := by
+      rw [valueNodesX_eq]; exact valueNodes_iff
+    cases p with
+    | extended q e d =>
+      have pred : ∀ o, o ∈ valueNodesX X (.pred q) x ↔ ⟨x, .iri q, o⟩ ∈ G := fun o => by
+        rw [valueNodesX_eq, valueNodes_iff]
+        exact ⟨fun h => by cases h with | pred h => exact h, .pred⟩
+      have mem : ∀ o, o ∈ uniqF (valueNodesX X (.pred q) x ++ e.toList) ↔
+          ⟨x, .iri q, o⟩ ∈ G ∨ e = some o := fun o => by
+        rw [uniqF_eq, mem_uniq, List.mem_append, pred, Option.mem_toList]
+      simp only [vals, VN]
+      split
+      · rename_i h
+        have none : ∀ o, ¬ (⟨x, .iri q, o⟩ ∈ G ∨ e = some o) := fun o ho => by
+          rw [← mem o, List.isEmpty_iff.1 h] at ho; exact List.not_mem_nil ho
+        have he : e = Option.none := by
+          cases e with
+          | none => rfl
+          | some y => exact absurd (.inr rfl) (none y)
+        rw [Option.mem_toList]
+        exact ⟨fun hd => .inr (.inr ⟨he, fun z hz => none z (.inl hz), hd⟩), fun hh => by
+          rcases hh with hh | hh | ⟨-, -, hh⟩
+          · exact absurd (.inl hh) (none v)
+          · exact absurd (.inr hh) (none v)
+          · exact hh⟩
+      · rename_i h
+        rw [mem]
+        refine ⟨fun hh => hh.elim .inl fun he => .inr (.inl he), fun hh => ?_⟩
+        rcases hh with hh | hh | ⟨he, hn, -⟩
+        · exact .inl hh
+        · exact .inr hh
+        · refine absurd (List.isEmpty_iff.2 (List.eq_nil_iff_forall_not_mem.2 fun o ho => ?_)) h
+          rcases (mem o).1 ho with ho | ho
+          · exact hn o ho
+          · rw [he] at ho; cases ho
+    | _ => exact plain
 
 theorem vals_nodup (path : Option Path) (x : Term) : (vals X path x).Nodup := by
+  have plain : ∀ p, (valueNodesX X p x).Nodup := fun p => by
+    rw [valueNodesX_eq]; exact valueNodes_nodup G p x
   cases path with
   | none => exact List.nodup_cons.2 ⟨List.not_mem_nil, List.nodup_nil⟩
-  | some p => rw [vals, valueNodesX_eq]; exact valueNodes_nodup G p x
+  | some p =>
+    cases p with
+    | extended q e d =>
+      simp only [vals]
+      split
+      · cases d <;> simp
+      · rw [uniqF_eq]; exact nodup_uniq _
+    | _ => exact plain _
 
 theorem pred_iff (G : Graph) {p : IRI} {x y : Term} : ValueNode G (.pred p) x y ↔ ⟨x, .iri p, y⟩ ∈ G :=
   ⟨fun h => by cases h with | pred h => exact h, .pred⟩
@@ -118,9 +163,9 @@ theorem mem_reifiersX {path : Option Path} {x v r : Term} :
     r ∈ reifiersX X path x v ↔ Reifies G path x v r := by
   unfold reifiersX Reifies
   split
-  · rename_i p
-    simp only [uniqF_eq, mem_uniq, List.mem_map, List.mem_filter, X.byObj_eq, Graph.mem_toList,
-      beq_iff_eq, Option.some.injEq, Path.pred.injEq]
+  · rename_i p hp
+    simp only [hp, uniqF_eq, mem_uniq, List.mem_map, List.mem_filter, X.byObj_eq, Graph.mem_toList,
+      beq_iff_eq, Option.some.injEq]
     constructor
     · rintro ⟨⟨s, p', o⟩, ⟨⟨ht, ho⟩, hp⟩, rfl⟩
       simp only at ho hp
@@ -129,8 +174,7 @@ theorem mem_reifiersX {path : Option Path} {x v r : Term} :
     · rintro ⟨q, rfl, ht⟩
       exact ⟨_, ⟨⟨ht, rfl⟩, rfl⟩, rfl⟩
   · rename_i h
-    refine iff_of_false List.not_mem_nil fun ⟨p, hp, _⟩ => ?_
-    exact h p hp
+    exact iff_of_false List.not_mem_nil fun ⟨p, hp, _⟩ => h p hp
 
 theorem reifierVals_nil {path : Option Path} {required : Bool} {ok : Term → Bool} {x : Term} :
     reifierVals X path required ok x = [] ↔ ∀ v, VN G path x v →

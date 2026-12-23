@@ -63,7 +63,7 @@ theorem mem_withSettings {α : Type} {c : α} {s : Option Setting} :
 
 /-- A result of the shape at a focus node. -/
 def Ctx.mk' (k : Ctx) (x : Term) (v : Option Term) (c : IRI) : Result :=
-  { focus := x, path := k.path, value := v, source := k.id, component := c,
+  { focus := x, path := k.path.map Path.plain, value := v, source := k.id, component := c,
     severity := k.severity, messages := k.messages }
 
 variable {G : Graph} (X : GIdx G)
@@ -71,6 +71,9 @@ variable {G : Graph} (X : GIdx G)
 /-- The value nodes of a focus node, computed. -/
 def vals : Option Path → Term → List Term
   | none, x => [x]
+  | some (.extended p e d), x =>
+    let vs := uniqF (valueNodesX X (.pred p) x ++ e.toList)
+    if vs.isEmpty then d.toList else vs
   | some p, x => valueNodesX X p x
 
 /-- `v` is a SHACL instance of `c`, computed. -/
@@ -201,8 +204,8 @@ def localResults (k : Ctx) : LocalComp → Term → List Result
 
 /-- The reifiers of the triple of the focus node, the path and a value (`Reifies`). -/
 def reifiersX (path : Option Path) (x v : Term) : List Term :=
-  match path with
-  | some (.pred p) =>
+  match path.bind Path.predicate with
+  | some p =>
     uniqF (((X.byObj.get.getD (.triple x (.iri p) v) []).filter fun t => t.p == .iri rdf.reifies).map (·.s))
   | _ => []
 

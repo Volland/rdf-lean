@@ -137,20 +137,23 @@ def nodeTargets : List Term :=
     | .node t => some t
     | _ => none
 
+/-- The constants the paths of the schema add to value nodes. -/
+def constants : List Term := σ.shapes.toList.flatMap fun r => (r.path.map Path.constants).getD []
+
 /-- A bound on the indices: past every shape and every reference. -/
 def bound : Nat := σ.size + 1 + (σ.refs.map (·.2.1)).foldr max 0
 
 end Schema
 
 /-- The domain of the computation: the terms of the data graph and the target nodes. -/
-def domain (G : Graph) (σ : Schema) : List Term := graphTerms G ++ σ.nodeTargets
+def domain (G : Graph) (σ : Schema) : List Term := graphTerms G ++ σ.nodeTargets ++ σ.constants
 
 section
 
 variable {G : Graph} (X : GIdx G) (σ : Schema)
 
 /-- The domain, from the indexes of the graph. -/
-def domainX : List Term := X.terms.get ++ σ.nodeTargets
+def domainX : List Term := X.terms.get ++ σ.nodeTargets ++ σ.constants
 
 /-- The pairs the computation may cover: the domain crossed with the indices. -/
 def pairsX : List (Term × Nat) := (domainX X σ).flatMap fun x => (List.range σ.bound).map (x, ·)
