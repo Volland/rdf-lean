@@ -38,6 +38,9 @@ theorem pred_iff (G : Graph) {p : IRI} {x y : Term} : ValueNode G (.pred p) x y 
 theorem mem_pred {p : IRI} {x y : Term} : y ∈ valueNodesX X (.pred p) x ↔ ⟨x, .iri p, y⟩ ∈ G := by
   rw [valueNodesX_eq]; exact valueNodes_iff.trans (pred_iff G)
 
+theorem mem_path {p : Path} {x y : Term} : y ∈ valueNodesX X p x ↔ ValueNode G p x y := by
+  rw [valueNodesX_eq]; exact valueNodes_iff
+
 theorem instB_iff {v c : Term} : instB X v c = true ↔ InstanceOf G v c := by
   simp only [instB, List.any_eq_true, List.contains_iff_mem, valueNodesX_eq, valueNodes_iff, pred_iff,
     InstanceOf]
@@ -131,24 +134,28 @@ theorem localResults_nil (k : Ctx) : ∀ (c : LocalComp) (x : Term),
       fun h y hy z hz => h y z ((mem_vals X).1 hy) ((mem_vals X).1 hz)⟩
   | .equals p, x => by
     simp only [localResults, LocalHolds, List.map_eq_nil_iff, List.append_eq_nil_iff,
-      List.filter_eq_nil_iff, Bool.not_eq_true, Bool.not_eq_false', List.contains_iff_mem, mem_pred]
+      List.filter_eq_nil_iff, Bool.not_eq_true, Bool.not_eq_false', List.contains_iff_mem, mem_path]
     constructor
     · rintro ⟨h1, h2⟩ v
       exact ⟨fun hv => h1 v ((mem_vals X).2 hv), fun hv => (mem_vals X).1 (h2 v hv)⟩
     · intro h
       exact ⟨fun v hv => (h v).1 ((mem_vals X).1 hv), fun v hv => (mem_vals X).2 ((h v).2 hv)⟩
   | .disjoint p, x => by
-    rw [localResults, LocalHolds]; exact filter_vals X fun v => by simp
+    rw [localResults, LocalHolds]; exact filter_vals X fun v => by
+      rw [← Bool.not_eq_true, List.contains_iff_mem, mem_path]
   | .lessThan p, x => by
     simp only [localResults, LocalHolds, List.map_eq_nil_iff, List.flatMap_eq_nil_iff,
-      List.filter_eq_nil_iff, Bool.not_eq_true, Bool.not_eq_false', mem_pred]
+      List.filter_eq_nil_iff, Bool.not_eq_true, Bool.not_eq_false', mem_path]
     exact ⟨fun h v w hv hw => h v ((mem_vals X).2 hv) w hw,
       fun h v hv w hw => h v w ((mem_vals X).1 hv) hw⟩
   | .lessThanOrEquals p, x => by
     simp only [localResults, LocalHolds, List.map_eq_nil_iff, List.flatMap_eq_nil_iff,
-      List.filter_eq_nil_iff, Bool.not_eq_true, Bool.not_eq_false', mem_pred]
+      List.filter_eq_nil_iff, Bool.not_eq_true, Bool.not_eq_false', mem_path]
     exact ⟨fun h v w hv hw => h v ((mem_vals X).2 hv) w hw,
       fun h v hv w hw => h v w ((mem_vals X).1 hv) hw⟩
+  | .subsetOf p, x => by
+    rw [localResults, LocalHolds]; exact filter_vals X fun v => by
+      rw [Bool.not_eq_false', List.contains_iff_mem, mem_path]
   | .closed allowed, x => by
     have hc : ∀ v, ((X.bySubj.get.getD v []).filter fun t => !allowedB allowed t.p) =
         G.toList.filter fun t => t.s == v && !allowedB allowed t.p := fun v => by

@@ -12,7 +12,7 @@
 
 ## 2. Property pairs
 
-- [ ] 2.1 Paths in the four property pairs, and `sh:subsetOf`; verified by the scenarios of *Property pairs over paths* and tests `equals-002`, `disjoint-002`, `lessThan-003`, `lessThanOrEquals-002`, `subsetOf-001`, `subsetOf-002`
+- [x] 2.1 Paths in the four property pairs, and `sh:subsetOf`; verified by the scenarios of *Property pairs over paths* and tests `equals-002`, `disjoint-002`, `lessThan-003`, `lessThanOrEquals-002`, `subsetOf-001`, `subsetOf-002`
 
 ## 3. Lists
 

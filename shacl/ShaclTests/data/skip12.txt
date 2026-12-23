@@ -24,7 +24,6 @@ node/in-003 pending
 node/maxListLength-001 pending
 node/memberShape-001 pending
 node/minListLength-001 pending
-node/subsetOf-001 pending
 node/uniqueMembers-001 pending
 node/uniqueValuesFor-001 pending
 node/uniqueValuesFor-002 pending
@@ -34,10 +33,6 @@ node/uniqueValuesFor-005 pending
 node/uniqueValuesFor-006 pending
 node/xone-003 pending
 property/defaultValue-001 pending
-property/disjoint-002 pending
-property/equals-002 pending
-property/lessThan-003 pending
-property/lessThanOrEquals-002 pending
 property/maxListLength-001 pending
 property/memberShape-001 pending
 property/minListLength-001 pending
@@ -47,8 +42,6 @@ property/reifierShape-003 pending
 property/singleLine-001 at-risk
 property/someValue-001 pending
 property/someValue-002 pending
-property/subsetOf-001 pending
-property/subsetOf-002 pending
 property/uniqueMembers-001 pending
 property/values-001 pending
 targets/shape-001 pending

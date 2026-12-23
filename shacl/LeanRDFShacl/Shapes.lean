@@ -79,10 +79,11 @@ inductive LocalComp where
   | minCount (n : Nat)
   | maxCount (n : Nat)
   | uniqueLang
-  | equals (p : IRI)
-  | disjoint (p : IRI)
-  | lessThan (p : IRI)
-  | lessThanOrEquals (p : IRI)
+  | equals (p : Path)
+  | disjoint (p : Path)
+  | lessThan (p : Path)
+  | lessThanOrEquals (p : Path)
+  | subsetOf (p : Path)
   | closed (allowed : List IRI)
   | hasValue (t : Term)
   deriving Repr, Inhabited
@@ -222,6 +223,7 @@ def LocalComp.iri : LocalComp → IRI
   | .disjoint _ => cc "Disjoint"
   | .lessThan _ => cc "LessThan"
   | .lessThanOrEquals _ => cc "LessThanOrEquals"
+  | .subsetOf _ => cc "SubsetOf"
   | .closed _ => cc "Closed"
   | .hasValue _ => cc "HasValue"
 

@@ -39,7 +39,7 @@ def readProperties : List IRI :=
    sh.class, sh.rootClass, sh.datatype, sh.nodeKind, sh.minCount, sh.maxCount,
    sh.minExclusive, sh.minInclusive, sh.maxExclusive, sh.maxInclusive,
    sh.minLength, sh.maxLength, sh.pattern, sh.flags, sh.languageIn, sh.uniqueLang,
-   sh.equals, sh.disjoint, sh.lessThan, sh.lessThanOrEquals,
+   sh.equals, sh.disjoint, sh.lessThan, sh.lessThanOrEquals, sh.subsetOf,
    sh.not, sh.and, sh.or, sh.xone, sh.node, sh.property,
    sh.qualifiedValueShape, sh.qualifiedMinCount, sh.qualifiedMaxCount,
    sh.qualifiedValueShapesDisjoint, sh.closed, sh.ignoredProperties, sh.hasValue, sh.in]

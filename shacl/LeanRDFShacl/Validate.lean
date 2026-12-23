@@ -76,6 +76,7 @@ def predPath : Term → Option Path
   | .iri q => some (.pred q)
   | _ => none
 
+-- @tg: implements:: [[openspec:shacl12-core#Property pairs over paths]]
 /-- The results of a component that refers to no shape, at a focus node. -/
 def localResults (k : Ctx) : LocalComp → Term → List Result
   | .test t, x => ((vals X k.path x).filter fun v => !t.ok v).map fun v => k.mk' x (some v) t.iri
@@ -92,20 +93,23 @@ def localResults (k : Ctx) : LocalComp → Term → List Result
   | .uniqueLang, x => (dupLangs (vals X k.path x)).map fun _ => k.mk' x none LocalComp.uniqueLang.iri
   | .equals p, x =>
     let vs := vals X k.path x
-    let os := valueNodesX X (.pred p) x
+    let os := valueNodesX X p x
     ((vs.filter fun v => !os.contains v) ++ (os.filter fun o => !vs.contains o)).map fun v =>
       k.mk' x (some v) (LocalComp.equals p).iri
   | .disjoint p, x =>
-    ((vals X k.path x).filter fun v => decide (⟨x, .iri p, v⟩ ∈ G)).map fun v =>
+    ((vals X k.path x).filter fun v => (valueNodesX X p x).contains v).map fun v =>
       k.mk' x (some v) (LocalComp.disjoint p).iri
   | .lessThan p, x =>
     ((vals X k.path x).flatMap fun v =>
-      ((valueNodesX X (.pred p) x).filter fun w => !lessB false v w).map fun _ => v).map fun v =>
+      ((valueNodesX X p x).filter fun w => !lessB false v w).map fun _ => v).map fun v =>
       k.mk' x (some v) (LocalComp.lessThan p).iri
   | .lessThanOrEquals p, x =>
     ((vals X k.path x).flatMap fun v =>
-      ((valueNodesX X (.pred p) x).filter fun w => !lessB true v w).map fun _ => v).map fun v =>
+      ((valueNodesX X p x).filter fun w => !lessB true v w).map fun _ => v).map fun v =>
       k.mk' x (some v) (LocalComp.lessThanOrEquals p).iri
+  | .subsetOf p, x =>
+    ((vals X k.path x).filter fun v => !(valueNodesX X p x).contains v).map fun v =>
+      k.mk' x (some v) (LocalComp.subsetOf p).iri
   | .closed allowed, x =>
     (vals X k.path x).flatMap fun v =>
       ((X.bySubj.get.getD v []).filter fun t => !allowedB allowed t.p).map fun t =>

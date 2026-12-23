@@ -72,4 +72,14 @@ private def reified : String := "ex:r rdf:reifies <<( ex:a ex:p ex:b )>> . ex:q 
 #guard reports "ex:S sh:targetNode ex:a ; sh:property [ sh:path ex:p ; sh:uniqueLang true ] ."
   "ex:a ex:p \"A\"@ar--ltr, \"B\"@ar--ltr ." [("UniqueLang", "")]
 
+/-! ## Property pairs over paths -/
+
+-- @tg: verifies:: [[openspec:shacl12-core#Property pairs over paths#Equals follows a path]] {level: unit}
+#guard reports "ex:S sh:targetNode ex:a ; sh:property [ sh:path ex:managerName ; sh:equals ( ex:manager ex:name ) ] ."
+  "ex:a ex:managerName \"Ann\" ; ex:manager ex:m . ex:m ex:name \"Ann\", \"Bo\" ." [("Equals", "\"Bo\"")]
+
+-- @tg: verifies:: [[openspec:shacl12-core#Property pairs over paths#Subset of a property]] {level: unit}
+#guard reports "ex:S sh:targetNode ex:a ; sh:property [ sh:path ex:primaryEmail ; sh:subsetOf ex:email ] ."
+  "ex:a ex:primaryEmail ex:x, ex:y ; ex:email ex:x ." [("SubsetOf", ex "y")]
+
 end LeanRDF.Shacl.Tests12

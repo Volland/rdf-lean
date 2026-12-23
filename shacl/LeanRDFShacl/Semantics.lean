@@ -35,6 +35,7 @@ def RootedIn (v : Term) (cs : List Term) : Prop :=
   (∃ i, v = .iri i) ∧ ∃ c ∈ cs, ValueNode G (.zeroOrMore (.pred rdfs.subClassOf)) v c
 
 -- @tg: implements:: [[openspec:shacl-core#SHACL Core semantics]] {note: "components without references"}
+-- @tg: implements:: [[openspec:shacl12-core#Property pairs over paths]]
 /-- A component that refers to no shape holds at a focus node (§4), given the shape's path. -/
 def LocalHolds (path : Option Path) : LocalComp → Term → Prop
   | .test t, x => ∀ v, VN G path x v → t.ok v = true
@@ -44,10 +45,11 @@ def LocalHolds (path : Option Path) : LocalComp → Term → Prop
   | .maxCount n, x => ∀ l : List Term, l.Nodup → (∀ y ∈ l, VN G path x y) → l.length ≤ n
   | .uniqueLang, x => ∀ y z, VN G path x y → VN G path x z → y ≠ z →
       langKey y = none ∨ langKey y ≠ langKey z
-  | .equals p, x => ∀ v, VN G path x v ↔ ⟨x, .iri p, v⟩ ∈ G
-  | .disjoint p, x => ∀ v, VN G path x v → ⟨x, .iri p, v⟩ ∉ G
-  | .lessThan p, x => ∀ v w, VN G path x v → ⟨x, .iri p, w⟩ ∈ G → lessB false v w = true
-  | .lessThanOrEquals p, x => ∀ v w, VN G path x v → ⟨x, .iri p, w⟩ ∈ G → lessB true v w = true
+  | .equals p, x => ∀ v, VN G path x v ↔ ValueNode G p x v
+  | .disjoint p, x => ∀ v, VN G path x v → ¬ ValueNode G p x v
+  | .lessThan p, x => ∀ v w, VN G path x v → ValueNode G p x w → lessB false v w = true
+  | .lessThanOrEquals p, x => ∀ v w, VN G path x v → ValueNode G p x w → lessB true v w = true
+  | .subsetOf p, x => ∀ v, VN G path x v → ValueNode G p x v
   | .closed allowed, x => ∀ v, VN G path x v → ∀ p o, ⟨v, p, o⟩ ∈ G → ∃ q ∈ allowed, p = .iri q
   | .hasValue t, x => VN G path x t
 
