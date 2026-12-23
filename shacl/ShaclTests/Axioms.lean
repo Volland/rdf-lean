@@ -66,3 +66,8 @@ import LeanRDFShacl
 /-- info: 'LeanRDF.Shacl.validateSchema_undetermined' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms LeanRDF.Shacl.validateSchema_undetermined
+
+-- @tg: verifies:: [[openspec:shacl12-core#Theorems keep their statements#The theorems are axiom-clean]] {level: unit}
+/-- info: 'LeanRDF.Shacl.schemaConforms_conservative' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms LeanRDF.Shacl.schemaConforms_conservative
