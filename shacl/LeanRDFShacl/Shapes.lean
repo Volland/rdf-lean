@@ -85,7 +85,12 @@ inductive LocalComp where
   | lessThanOrEquals (p : Path)
   | subsetOf (p : Path)
   | closed (allowed : List IRI)
+  | closedByTypes (byClass : List (Term × IRI)) (always : List IRI)
   | hasValue (t : Term)
+  | minListLength (n : Nat)
+  | maxListLength (n : Nat)
+  | uniqueMembers (on : Bool)
+  | uniqueValuesFor (props : List IRI) (targets : List Target)
   deriving Repr, Inhabited
 
 mutual
@@ -225,7 +230,12 @@ def LocalComp.iri : LocalComp → IRI
   | .lessThanOrEquals _ => cc "LessThanOrEquals"
   | .subsetOf _ => cc "SubsetOf"
   | .closed _ => cc "Closed"
+  | .closedByTypes _ _ => cc "Closed"
   | .hasValue _ => cc "HasValue"
+  | .minListLength _ => cc "MinListLength"
+  | .maxListLength _ => cc "MaxListLength"
+  | .uniqueMembers _ => cc "UniqueMembers"
+  | .uniqueValuesFor _ _ => cc "UniqueValuesFor"
 
 /-- The `sh:sourceConstraintComponent` of a component. -/
 def Component.iri : Component → IRI

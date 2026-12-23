@@ -89,5 +89,11 @@ def closed := iri "closed"
 def ignoredProperties := iri "ignoredProperties"
 def hasValue := iri "hasValue"
 def «in» := iri "in"
+def minListLength := iri "minListLength"
+def maxListLength := iri "maxListLength"
+def uniqueMembers := iri "uniqueMembers"
+def uniqueValuesFor := iri "uniqueValuesFor"
+def ByTypes := iri "ByTypes"
+def ShapeClass := iri "ShapeClass"
 
 end LeanRDF.Shacl.sh

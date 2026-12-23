@@ -35,6 +35,29 @@ def RootedIn (v : Term) (cs : List Term) : Prop :=
   (∃ i, v = .iri i) ∧ ∃ c ∈ cs, ValueNode G (.zeroOrMore (.pred rdfs.subClassOf)) v c
 
 -- @tg: implements:: [[openspec:shacl-core#SHACL Core semantics]] {note: "components without references"}
+/-- A target selects a focus node (§2.1.3). -/
+def TargetHolds : Target → Term → Prop
+  | .node t, x => x = t
+  | .class_ c, x => InstanceOf G x c
+  | .subjectsOf p, x => ∃ o, ⟨x, .iri p, o⟩ ∈ G
+  | .objectsOf p, x => ∃ s, ⟨s, .iri p, x⟩ ∈ G
+
+-- @tg: implements:: [[openspec:shacl12-core#List components]]
+/-- `v` is a SHACL list with the members `ms` in the data graph: `rdf:nil` without `rdf:first`
+or `rdf:rest`, or a node with exactly one of each, whose rest is a list. The definition is
+inductive, so a cyclic chain is no list. -/
+inductive ListOf : Term → List Term → Prop
+  | nil : (∀ o, ⟨.iri rdf.nil, .iri rdf.first, o⟩ ∉ G) → (∀ o, ⟨.iri rdf.nil, .iri rdf.rest, o⟩ ∉ G) →
+      ListOf (.iri rdf.nil) []
+  | cons {v f r : Term} {ms : List Term} : v ≠ .iri rdf.nil →
+      (∀ o, ⟨v, .iri rdf.first, o⟩ ∈ G ↔ o = f) → (∀ o, ⟨v, .iri rdf.rest, o⟩ ∈ G ↔ o = r) →
+      ListOf r ms → ListOf v (f :: ms)
+
+-- @tg: implements:: [[openspec:shacl12-core#Unique values]]
+/-- `v` has a value for each of the properties, and `w` has exactly the same values for each. -/
+def SameKey (props : List IRI) (v w : Term) : Prop :=
+  (∀ p ∈ props, ∃ o, ⟨v, .iri p, o⟩ ∈ G) ∧ ∀ p ∈ props, ∀ o, ⟨v, .iri p, o⟩ ∈ G ↔ ⟨w, .iri p, o⟩ ∈ G
+
 -- @tg: implements:: [[openspec:shacl12-core#Property pairs over paths]]
 /-- A component that refers to no shape holds at a focus node (§4), given the shape's path. -/
 def LocalHolds (path : Option Path) : LocalComp → Term → Prop
@@ -51,7 +74,14 @@ def LocalHolds (path : Option Path) : LocalComp → Term → Prop
   | .lessThanOrEquals p, x => ∀ v w, VN G path x v → ValueNode G p x w → lessB true v w = true
   | .subsetOf p, x => ∀ v, VN G path x v → ValueNode G p x v
   | .closed allowed, x => ∀ v, VN G path x v → ∀ p o, ⟨v, p, o⟩ ∈ G → ∃ q ∈ allowed, p = .iri q
+  | .closedByTypes byClass always, x => ∀ v, VN G path x v → ∀ p o, ⟨v, p, o⟩ ∈ G →
+      ∃ q, p = .iri q ∧ (q ∈ always ∨ ∃ t, ⟨v, .iri rdf.type, t⟩ ∈ G ∧ (t, q) ∈ byClass)
   | .hasValue t, x => VN G path x t
+  | .minListLength n, x => ∀ v, VN G path x v → ∃ ms, ListOf G v ms ∧ n ≤ ms.length
+  | .maxListLength n, x => ∀ v, VN G path x v → ∃ ms, ListOf G v ms ∧ ms.length ≤ n
+  | .uniqueMembers on, x => ∀ v, VN G path x v → ∃ ms, ListOf G v ms ∧ (on = true → ms.Nodup)
+  | .uniqueValuesFor props targets, x => ∀ v, VN G path x v →
+      ∀ w, (∃ tg ∈ targets, TargetHolds G tg w) → w ≠ v → ¬ SameKey G props v w
 
 -- @tg: implements:: [[openspec:shacl-core#SHACL Core semantics]]
 mutual
@@ -92,13 +122,6 @@ def OneConforms : List Shape → Term → Prop
   | [], _ => False
   | s :: ss, v => (Conforms s v ∧ NoneConform ss v) ∨ (¬ Conforms s v ∧ OneConforms ss v)
 end
-
-/-- A target selects a focus node (§2.1.3). -/
-def TargetHolds : Target → Term → Prop
-  | .node t, x => x = t
-  | .class_ c, x => InstanceOf G x c
-  | .subjectsOf p, x => ∃ o, ⟨x, .iri p, o⟩ ∈ G
-  | .objectsOf p, x => ∃ s, ⟨s, .iri p, x⟩ ∈ G
 
 /-- `x` is a focus node of the shape. -/
 def IsFocus (s : Shape) (x : Term) : Prop := ∃ tg ∈ s.targets, TargetHolds G tg x

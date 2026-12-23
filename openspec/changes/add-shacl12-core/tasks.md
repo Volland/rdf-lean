@@ -16,10 +16,10 @@
 
 ## 3. Lists
 
-- [ ] 3.1 `ListOf`, its computation and the fuel lemma; verified by the cyclic and branching scenario
-- [ ] 3.2 `sh:minListLength`, `sh:maxListLength`, `sh:uniqueMembers`; verified by their W3C tests
-- [ ] 3.3 `sh:uniqueValuesFor` with the targets in the component; verified by its scenarios and tests `uniqueValuesFor-001` to `-006`
-- [ ] 3.4 `sh:ByTypes` precomputed by the reader; verified by its scenarios and tests `closed-003`, `closed-004`
+- [x] 3.1 `ListOf`, its computation and the fuel lemma; verified by the cyclic and branching scenario
+- [x] 3.2 `sh:minListLength`, `sh:maxListLength`, `sh:uniqueMembers`; verified by their W3C tests
+- [x] 3.3 `sh:uniqueValuesFor` with the targets in the component; verified by its scenarios and tests `uniqueValuesFor-001` to `-006`
+- [x] 3.4 `sh:ByTypes` precomputed by the reader; verified by its scenarios and tests `closed-003`, `closed-004`
 - [ ] 3.5 Constant `sh:values` and `sh:defaultValue` in the value nodes; verified by tests `values-001`, `defaultValue-001`
 
 ## 4. Shape references

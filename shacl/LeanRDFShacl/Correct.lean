@@ -111,6 +111,177 @@ theorem allowedB_iff {allowed : List IRI} {p : Term} :
 theorem if_nil {c : Prop} [Decidable c] {r : Result} : (if c then [r] else []) = [] ↔ ¬ c := by
   by_cases h : c <;> simp [h]
 
+theorem mem_targetNodes {tg : Target} {x : Term} : x ∈ targetNodes X tg ↔ TargetHolds G tg x := by
+  cases tg with
+  | node t => simp [targetNodes, TargetHolds]
+  | class_ c =>
+    have hc : ((X.byPred.get.getD (.iri rdf.type) []).filter fun t => instB X t.s c) =
+        G.toList.filter fun t => t.p == .iri rdf.type && instB X t.s c := by
+      rw [X.byPred_eq, List.filter_filter]
+      congr 1; funext t; exact Bool.and_comm _ _
+    simp only [targetNodes, hc, TargetHolds, List.mem_map, List.mem_filter, Graph.mem_toList,
+      Bool.and_eq_true, beq_iff_eq, instB_iff]
+    constructor
+    · rintro ⟨t, ⟨-, -, h⟩, rfl⟩; exact h
+    · intro h
+      obtain ⟨t, ht, ht'⟩ := id h
+      exact ⟨_, ⟨ht, rfl, h⟩, rfl⟩
+  | subjectsOf p =>
+    simp only [targetNodes, X.byPred_eq, TargetHolds, List.mem_map, List.mem_filter, Graph.mem_toList, beq_iff_eq]
+    constructor
+    · rintro ⟨⟨s, p', o⟩, ⟨ht, hp⟩, rfl⟩; simp only at hp; subst hp; exact ⟨o, ht⟩
+    · rintro ⟨o, ht⟩; exact ⟨_, ⟨ht, rfl⟩, rfl⟩
+  | objectsOf p =>
+    simp only [targetNodes, X.byPred_eq, TargetHolds, List.mem_map, List.mem_filter, Graph.mem_toList, beq_iff_eq]
+    constructor
+    · rintro ⟨⟨s, p', o⟩, ⟨ht, hp⟩, rfl⟩; simp only at hp; subst hp; exact ⟨s, ht⟩
+    · rintro ⟨s, ht⟩; exact ⟨_, ⟨ht, rfl⟩, rfl⟩
+
+theorem ListOf.det {v : Term} {a b : List Term} (h : ListOf G v a) (h' : ListOf G v b) : a = b := by
+  induction h generalizing b with
+  | nil _ _ => cases h' with
+    | nil _ _ => rfl
+    | cons hne _ _ _ => exact absurd rfl hne
+  | cons hne hf hr _ ih => cases h' with
+    | nil _ _ => exact absurd rfl hne
+    | cons _ hf' hr' ht =>
+      have e1 := (hf' _).1 ((hf _).2 rfl)
+      have e2 := (hr' _).1 ((hr _).2 rfl)
+      subst e1; subst e2; rw [ih ht]
+
+/-- The nodes of a list are distinct subjects of the graph, so a list is no longer than the
+graph has triples. -/
+theorem ListOf.nodes {v : Term} {ms : List Term} (h : ListOf G v ms) :
+    ∃ ns : List Term, ns.length = ms.length ∧ ns.Nodup ∧ (∀ n ∈ ns, n ∈ G.toList.map (·.s)) ∧
+      ∀ n ∈ ns, ∃ ms', ms'.length ≤ ms.length ∧ ListOf G n ms' := by
+  induction h with
+  | nil _ _ => exact ⟨[], rfl, List.nodup_nil, by simp, by simp⟩
+  | @cons v f r ms hne hf hr ht ih =>
+    obtain ⟨ns, hl, hn, hs, hsub⟩ := ih
+    have hv : ListOf G v (f :: ms) := .cons hne hf hr ht
+    refine ⟨v :: ns, by simp [hl], List.nodup_cons.2 ⟨fun hm => ?_, hn⟩, fun n hm => ?_, fun n hm => ?_⟩
+    · obtain ⟨ms', hle, h'⟩ := hsub v hm
+      have := congrArg List.length (ListOf.det h' hv)
+      simp at this; omega
+    · rcases List.mem_cons.1 hm with rfl | hm
+      · exact List.mem_map.2 ⟨_, Graph.mem_toList.2 ((hf f).2 rfl), rfl⟩
+      · exact hs n hm
+    · rcases List.mem_cons.1 hm with rfl | hm
+      · exact ⟨_, Nat.le_refl _, hv⟩
+      · obtain ⟨ms', hle, h'⟩ := hsub n hm
+        exact ⟨ms', by simp; omega, h'⟩
+
+theorem ListOf.length_le {v : Term} {ms : List Term} (h : ListOf G v ms) :
+    ms.length ≤ G.toList.length := by
+  obtain ⟨ns, hl, hn, hs, -⟩ := h.nodes
+  have := List.Nodup.length_le_of_subset hn hs
+  rw [List.length_map] at this; omega
+
+theorem only_iff {p : IRI} {v f : Term} (h : valueNodesX X (.pred p) v = [f]) :
+    ∀ o, ⟨v, .iri p, o⟩ ∈ G ↔ o = f := fun o => by
+  rw [← mem_pred X, h, List.mem_singleton]
+
+theorem eq_singleton {l : List Term} {f : Term} (hn : l.Nodup) (h : ∀ o, o ∈ l ↔ o = f) : l = [f] := by
+  cases l with
+  | nil => exact absurd ((h f).2 rfl) List.not_mem_nil
+  | cons a l =>
+    have ha := (h a).1 List.mem_cons_self
+    subst ha
+    cases l with
+    | nil => rfl
+    | cons b l =>
+      have hb := (h b).1 (List.mem_cons_of_mem _ List.mem_cons_self)
+      subst hb
+      exact absurd List.mem_cons_self (List.nodup_cons.1 hn).1
+
+theorem values_nodup (p : IRI) (v : Term) : (valueNodesX X (.pred p) v).Nodup := by
+  rw [valueNodesX_eq]; exact valueNodes_nodup G (.pred p) v
+
+theorem no_values {p : IRI} {v : Term} :
+    (valueNodesX X (.pred p) v).isEmpty = true ↔ ∀ o, ⟨v, .iri p, o⟩ ∉ G := by
+  simp only [List.isEmpty_iff, List.eq_nil_iff_forall_not_mem, mem_pred]
+
+theorem listB_sound : ∀ (n : Nat) (v : Term) (ms : List Term), listB X n v = some ms → ListOf G v ms
+  | 0, v, ms, h => by simp [listB] at h
+  | n + 1, v, ms, h => by
+    simp only [listB] at h
+    by_cases hv : v = .iri rdf.nil
+    · simp only [hv, ↓reduceIte] at h
+      split at h
+      · next he =>
+        rw [Bool.and_eq_true, no_values, no_values] at he
+        cases h; subst hv; exact .nil he.1 he.2
+      · cases h
+    · simp only [hv, ↓reduceIte] at h
+      split at h
+      · next f r e1 e2 =>
+        obtain ⟨ms', hm, rfl⟩ := Option.map_eq_some_iff.1 h
+        exact .cons hv (only_iff X e1) (only_iff X e2) (listB_sound n r ms' hm)
+      · cases h
+
+theorem listB_complete {v : Term} {ms : List Term} (h : ListOf G v ms) :
+    ∀ n, ms.length < n → listB X n v = some ms := by
+  induction h with
+  | nil h1 h2 =>
+    intro n hn
+    cases n with
+    | zero => omega
+    | succ n =>
+      simp only [listB, ↓reduceIte, (no_values X).2 h1, (no_values X).2 h2, Bool.and_self]
+  | @cons v f r ms hne hf hr _ ih =>
+    intro n hn
+    cases n with
+    | zero => omega
+    | succ n =>
+      have e1 : valueNodesX X (.pred rdf.first) v = [f] :=
+        eq_singleton (values_nodup X _ _) fun o => (mem_pred X).trans (hf o)
+      have e2 : valueNodesX X (.pred rdf.rest) v = [r] :=
+        eq_singleton (values_nodup X _ _) fun o => (mem_pred X).trans (hr o)
+      simp only [listB, hne, ↓reduceIte, e1, e2, ih n (by simp at hn; omega), Option.map_some]
+
+theorem listX_iff {v : Term} {ms : List Term} : listX X v = some ms ↔ ListOf G v ms :=
+  ⟨listB_sound X _ _ _, fun h => listB_complete X h _ (Nat.lt_succ_of_le h.length_le)⟩
+
+theorem listX_any {v : Term} {f : List Term → Bool} :
+    (listX X v).any f = true ↔ ∃ ms, ListOf G v ms ∧ f ms = true := by
+  rw [Option.any_eq_true]
+  exact ⟨fun ⟨ms, h, hf⟩ => ⟨ms, (listX_iff X).1 h, hf⟩, fun ⟨ms, h, hf⟩ => ⟨ms, (listX_iff X).2 h, hf⟩⟩
+
+theorem sameKeyB_iff {props : List IRI} {v w : Term} :
+    sameKeyB X props v w = true ↔ SameKey G props v w := by
+  simp only [sameKeyB, SameKey, List.all_eq_true, Bool.and_eq_true, Bool.not_eq_true',
+    List.contains_iff_mem, mem_pred, List.isEmpty_eq_false_iff_exists_mem]
+  constructor
+  · intro h
+    exact ⟨fun p hp => (h p hp).1.1, fun p hp o => ⟨(h p hp).1.2 o, (h p hp).2 o⟩⟩
+  · rintro ⟨h1, h2⟩ p hp
+    exact ⟨⟨h1 p hp, fun o ho => (h2 p hp o).1 ho⟩, fun o ho => (h2 p hp o).2 ho⟩
+
+theorem mem_allowedByTypes {byClass : List (Term × IRI)} {always : List IRI} {v : Term} {q : IRI} :
+    q ∈ allowedByTypes X byClass always v ↔
+      q ∈ always ∨ ∃ t, ⟨v, .iri rdf.type, t⟩ ∈ G ∧ (t, q) ∈ byClass := by
+  simp only [allowedByTypes, List.mem_append, List.mem_flatMap, mem_pred, List.mem_map,
+    List.mem_filter, beq_iff_eq]
+  refine or_congr_right ⟨?_, ?_⟩
+  · rintro ⟨t, ht, ⟨t', q'⟩, ⟨he, rfl⟩, rfl⟩; exact ⟨t', ht, he⟩
+  · rintro ⟨t, ht, he⟩; exact ⟨t, ht, (t, q), ⟨he, rfl⟩, rfl⟩
+
+theorem closedResults_nil {k : Ctx} {x v : Term} {allowed : List IRI} {c : IRI} :
+    closedResults X k x v allowed c = [] ↔ ∀ p o, ⟨v, p, o⟩ ∈ G → ∃ q ∈ allowed, p = .iri q := by
+  have hc : ((X.bySubj.get.getD v []).filter fun t => !allowedB allowed t.p) =
+      G.toList.filter fun t => t.s == v && !allowedB allowed t.p := by
+    rw [X.bySubj_eq, List.filter_filter]
+    congr 1; funext t; exact Bool.and_comm _ _
+  simp only [closedResults, hc, List.map_eq_nil_iff, List.filter_eq_nil_iff, Graph.mem_toList,
+    Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true', not_and, Bool.not_eq_false]
+  constructor
+  · intro h p o ht
+    exact allowedB_iff.1 (h ⟨v, p, o⟩ ht rfl)
+  · intro h t ht hs
+    obtain ⟨s', p, o⟩ := t
+    simp only at hs; subst hs
+    exact allowedB_iff.2 (h p o ht)
+
 /-! ## Components that refer to no shape -/
 
 /-- A component that refers to no shape has no results exactly when it holds. -/
@@ -157,22 +328,20 @@ theorem localResults_nil (k : Ctx) : ∀ (c : LocalComp) (x : Term),
     rw [localResults, LocalHolds]; exact filter_vals X fun v => by
       rw [Bool.not_eq_false', List.contains_iff_mem, mem_path]
   | .closed allowed, x => by
-    have hc : ∀ v, ((X.bySubj.get.getD v []).filter fun t => !allowedB allowed t.p) =
-        G.toList.filter fun t => t.s == v && !allowedB allowed t.p := fun v => by
-      rw [X.bySubj_eq, List.filter_filter]
-      congr 1; funext t; exact Bool.and_comm _ _
-    simp only [localResults, hc, LocalHolds, List.flatMap_eq_nil_iff, List.map_eq_nil_iff,
-      List.filter_eq_nil_iff, Graph.mem_toList, Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true',
-      not_and, Bool.not_eq_false]
-    constructor
-    · intro h v hv p o ht
-      have := h v ((mem_vals X).2 hv) ⟨v, p, o⟩ ht rfl
-      exact allowedB_iff.1 (by simpa using this)
-    · intro h v hv t ht hs
-      obtain ⟨s', p, o⟩ := t
-      simp only at hs; subst hs
-      have := allowedB_iff.2 (h _ ((mem_vals X).1 hv) p o ht)
-      simpa using this
+    rw [localResults, LocalHolds, List.flatMap_eq_nil_iff]
+    exact ⟨fun h v hv => (closedResults_nil X).1 (h v ((mem_vals X).2 hv)),
+      fun h v hv => (closedResults_nil X).2 (h v ((mem_vals X).1 hv))⟩
+  | .closedByTypes byClass always, x => by
+    have key : ∀ v, closedResults X k x v (allowedByTypes X byClass always v)
+          (LocalComp.closedByTypes byClass always).iri = [] ↔
+        ∀ p o, ⟨v, p, o⟩ ∈ G → ∃ q, p = .iri q ∧
+          (q ∈ always ∨ ∃ t, ⟨v, .iri rdf.type, t⟩ ∈ G ∧ (t, q) ∈ byClass) := fun v => by
+      rw [closedResults_nil]
+      refine forall_congr' fun p => forall_congr' fun o => imp_congr_right fun _ => ?_
+      exact exists_congr fun q => by rw [mem_allowedByTypes, and_comm]
+    rw [localResults, LocalHolds, List.flatMap_eq_nil_iff]
+    exact ⟨fun h v hv => (key v).1 (h v ((mem_vals X).2 hv)),
+      fun h v hv => (key v).2 (h v ((mem_vals X).1 hv))⟩
   | .hasValue t, x => by
     rw [localResults, LocalHolds]
     by_cases h : (vals X k.path x).contains t = true
@@ -181,11 +350,25 @@ theorem localResults_nil (k : Ctx) : ∀ (c : LocalComp) (x : Term),
     · have h' : (vals X k.path x).contains t = false := by simpa using h
       simp only [h', Bool.false_eq_true, ↓reduceIte]
       exact iff_of_false (by simp) fun hv => h (List.contains_iff_mem.2 ((mem_vals X).2 hv))
+  | .minListLength n, x => by
+    rw [localResults, LocalHolds]; exact filter_vals X fun v => by
+      rw [Bool.not_eq_false', listX_any]; simp
+  | .maxListLength n, x => by
+    rw [localResults, LocalHolds]; exact filter_vals X fun v => by
+      rw [Bool.not_eq_false', listX_any]; simp
+  | .uniqueMembers on, x => by
+    rw [localResults, LocalHolds]; exact filter_vals X fun v => by
+      rw [Bool.not_eq_false', listX_any]; cases on <;> simp
+  | .uniqueValuesFor props targets, x => by
+    rw [localResults, LocalHolds]; exact filter_vals X fun v => by
+      rw [List.any_eq_false]
+      simp only [uniqF_eq, mem_uniq, List.mem_flatMap, mem_targetNodes, Bool.and_eq_true,
+        bne_iff_ne, ne_eq, sameKeyB_iff, not_and]
 
 /-- Its results name the shape, the component and the focus node. -/
 theorem localResults_own {k : Ctx} {c : LocalComp} {x : Term} {r : Result}
     (h : r ∈ localResults X k c x) : r.source = k.id ∧ r.component = c.iri ∧ r.focus = x := by
-  cases c <;> simp only [localResults] at h
+  cases c <;> simp only [localResults, closedResults] at h
   all_goals first
     | (obtain ⟨_, _, rfl⟩ := List.mem_map.1 h; exact ⟨rfl, rfl, rfl⟩)
     | (obtain ⟨_, _, h⟩ := List.mem_flatMap.1 h
@@ -266,32 +449,6 @@ theorem oneOk_iff : ∀ (ss : List Shape) (v : Term), oneOk X ss v = true ↔ On
 end
 
 /-! ## The report -/
-
-theorem mem_targetNodes {tg : Target} {x : Term} : x ∈ targetNodes X tg ↔ TargetHolds G tg x := by
-  cases tg with
-  | node t => simp [targetNodes, TargetHolds]
-  | class_ c =>
-    have hc : ((X.byPred.get.getD (.iri rdf.type) []).filter fun t => instB X t.s c) =
-        G.toList.filter fun t => t.p == .iri rdf.type && instB X t.s c := by
-      rw [X.byPred_eq, List.filter_filter]
-      congr 1; funext t; exact Bool.and_comm _ _
-    simp only [targetNodes, hc, TargetHolds, List.mem_map, List.mem_filter, Graph.mem_toList,
-      Bool.and_eq_true, beq_iff_eq, instB_iff]
-    constructor
-    · rintro ⟨t, ⟨-, -, h⟩, rfl⟩; exact h
-    · intro h
-      obtain ⟨t, ht, ht'⟩ := id h
-      exact ⟨_, ⟨ht, rfl, h⟩, rfl⟩
-  | subjectsOf p =>
-    simp only [targetNodes, X.byPred_eq, TargetHolds, List.mem_map, List.mem_filter, Graph.mem_toList, beq_iff_eq]
-    constructor
-    · rintro ⟨⟨s, p', o⟩, ⟨ht, hp⟩, rfl⟩; simp only at hp; subst hp; exact ⟨o, ht⟩
-    · rintro ⟨o, ht⟩; exact ⟨_, ⟨ht, rfl⟩, rfl⟩
-  | objectsOf p =>
-    simp only [targetNodes, X.byPred_eq, TargetHolds, List.mem_map, List.mem_filter, Graph.mem_toList, beq_iff_eq]
-    constructor
-    · rintro ⟨⟨s, p', o⟩, ⟨ht, hp⟩, rfl⟩; simp only at hp; subst hp; exact ⟨s, ht⟩
-    · rintro ⟨s, ht⟩; exact ⟨_, ⟨ht, rfl⟩, rfl⟩
 
 theorem mem_focusNodes {s : Shape} {x : Term} : x ∈ focusNodes X s ↔ IsFocus G s x := by
   simp only [focusNodes, uniqF_eq, mem_uniq, List.mem_flatMap, mem_targetNodes, IsFocus]

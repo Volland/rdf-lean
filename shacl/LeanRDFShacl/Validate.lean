@@ -76,6 +76,48 @@ def predPath : Term → Option Path
   | .iri q => some (.pred q)
   | _ => none
 
+/-- The nodes a target selects, computed. -/
+def targetNodes : Target → List Term
+  | .node t => [t]
+  | .class_ c => ((X.byPred.get.getD (.iri rdf.type) []).filter fun t => instB X t.s c).map (·.s)
+  | .subjectsOf p => (X.byPred.get.getD (.iri p) []).map (·.s)
+  | .objectsOf p => (X.byPred.get.getD (.iri p) []).map (·.o)
+
+-- @tg: implements:: [[openspec:shacl12-core#List components]]
+/-- The members of the list `v`, walking at most `fuel` nodes (`listB_iff`). -/
+def listB : Nat → Term → Option (List Term)
+  | 0, _ => none
+  | n + 1, v =>
+    let firsts := valueNodesX X (.pred rdf.first) v
+    let rests := valueNodesX X (.pred rdf.rest) v
+    if v = .iri rdf.nil then
+      if firsts.isEmpty && rests.isEmpty then some [] else none
+    else match firsts, rests with
+      | [f], [r] => (listB n r).map (f :: ·)
+      | _, _ => none
+
+/-- The list `v`, if it is one. -/
+def listX (v : Term) : Option (List Term) := listB X (G.toList.length + 1) v
+
+-- @tg: implements:: [[openspec:shacl12-core#Closing by types]]
+/-- The predicates closing by types allows a node. -/
+def allowedByTypes (byClass : List (Term × IRI)) (always : List IRI) (v : Term) : List IRI :=
+  always ++ (valueNodesX X (.pred rdf.type) v).flatMap fun t =>
+    (byClass.filter fun e => e.1 == t).map (·.2)
+
+/-- The results of closing a value node to the allowed predicates. -/
+def closedResults (k : Ctx) (x v : Term) (allowed : List IRI) (c : IRI) : List Result :=
+  ((X.bySubj.get.getD v []).filter fun t => !allowedB allowed t.p).map fun t =>
+    { k.mk' x (some t.o) c with path := predPath t.p }
+
+-- @tg: implements:: [[openspec:shacl12-core#Unique values]]
+/-- `SameKey`, computed. -/
+def sameKeyB (props : List IRI) (v w : Term) : Bool :=
+  props.all fun p =>
+    let a := valueNodesX X (.pred p) v
+    let b := valueNodesX X (.pred p) w
+    !a.isEmpty && a.all b.contains && b.all a.contains
+
 -- @tg: implements:: [[openspec:shacl12-core#Property pairs over paths]]
 /-- The results of a component that refers to no shape, at a focus node. -/
 def localResults (k : Ctx) : LocalComp → Term → List Result
@@ -111,11 +153,26 @@ def localResults (k : Ctx) : LocalComp → Term → List Result
     ((vals X k.path x).filter fun v => !(valueNodesX X p x).contains v).map fun v =>
       k.mk' x (some v) (LocalComp.subsetOf p).iri
   | .closed allowed, x =>
-    (vals X k.path x).flatMap fun v =>
-      ((X.bySubj.get.getD v []).filter fun t => !allowedB allowed t.p).map fun t =>
-        { k.mk' x (some t.o) (LocalComp.closed allowed).iri with path := predPath t.p }
+    (vals X k.path x).flatMap fun v => closedResults X k x v allowed (LocalComp.closed allowed).iri
+  | .closedByTypes byClass always, x =>
+    (vals X k.path x).flatMap fun v => closedResults X k x v (allowedByTypes X byClass always v)
+      (LocalComp.closedByTypes byClass always).iri
   | .hasValue t, x =>
     if (vals X k.path x).contains t then [] else [k.mk' x none (LocalComp.hasValue t).iri]
+  | .minListLength n, x =>
+    ((vals X k.path x).filter fun v => !(listX X v).any (n ≤ ·.length)).map fun v =>
+      k.mk' x (some v) (LocalComp.minListLength n).iri
+  | .maxListLength n, x =>
+    ((vals X k.path x).filter fun v => !(listX X v).any (·.length ≤ n)).map fun v =>
+      k.mk' x (some v) (LocalComp.maxListLength n).iri
+  | .uniqueMembers on, x =>
+    ((vals X k.path x).filter fun v => !(listX X v).any fun ms => !on || decide ms.Nodup).map fun v =>
+      k.mk' x (some v) (LocalComp.uniqueMembers on).iri
+  | .uniqueValuesFor props targets, x =>
+    let others := uniqF (targets.flatMap (targetNodes X))
+    ((vals X k.path x).filter fun v => others.any fun w => w != v && sameKeyB X props v w).map fun v =>
+      -- at a node shape the value is the focus node itself, and the report leaves it out
+      k.mk' x (k.path.map fun _ => v) (LocalComp.uniqueValuesFor props targets).iri
 
 mutual
 -- @tg: implements:: [[openspec:shacl-core#Proven validator]]
@@ -160,13 +217,6 @@ def oneOk : List Shape → Term → Bool
   | [], _ => false
   | s :: ss, v => ((results s v).isEmpty && noneOk ss v) || (!(results s v).isEmpty && oneOk ss v)
 end
-
-/-- The nodes a target selects, computed. -/
-def targetNodes : Target → List Term
-  | .node t => [t]
-  | .class_ c => ((X.byPred.get.getD (.iri rdf.type) []).filter fun t => instB X t.s c).map (·.s)
-  | .subjectsOf p => (X.byPred.get.getD (.iri p) []).map (·.s)
-  | .objectsOf p => (X.byPred.get.getD (.iri p) []).map (·.o)
 
 /-- The focus nodes of a shape, each once. -/
 def focusNodes (s : Shape) : List Term := uniqF (s.targets.flatMap (targetNodes X))

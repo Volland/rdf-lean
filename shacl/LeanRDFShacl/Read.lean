@@ -134,6 +134,36 @@ private def nodeKindOf (t : Term) : Except String NodeKind :=
 /-- `n` is a SHACL instance of `c` in the shapes graph. -/
 private def isA (n : Term) (c : IRI) : Bool := instB X n (.iri c)
 
+/-- The property paths of the property shapes of `n` that are predicates. -/
+private def propertiesOf (n : Term) : List IRI :=
+  (objsX X n sh.property).flatMap fun ps => (objsX X ps sh.path).filterMap fun
+    | .iri i => some i
+    | _ => none
+
+/-- Add `start` and what `step` reaches from it, each once, visiting at most `fuel` nodes. -/
+private def reach (step : Term → List Term) : Nat → List Term → List Term → List Term
+  | 0, _, seen => seen
+  | _, [], seen => seen
+  | n + 1, t :: todo, seen =>
+    if seen.contains t then reach step n todo seen
+    else reach step n (step t ++ todo) (seen ++ [t])
+
+-- @tg: implements:: [[openspec:shacl12-core#Collection of properties by type]]
+/-- What closing by types allows the instances of each class of the shapes graph: the
+properties of the shapes that target the class or a superclass of it, and of the node shapes
+these refer to by `sh:node`. -/
+private def propertiesByClass : List (Term × IRI) :=
+  let isClass (c : Term) := isA X c rdfs.Class || isA X c sh.ShapeClass
+  let fuel := 2 * G.size + 2
+  let classes := uniqF ((X.byPred.get.getD (.iri rdf.type) []).map (·.s) |>.filter isClass)
+  classes.flatMap fun c =>
+    let supers := reach (fun d => if isClass d then objsX X d rdfs.subClassOf else []) fuel [c] []
+    let targeting := supers.filter isClass |>.flatMap fun d =>
+      (if isA X d sh.NodeShape then [d] else []) ++ subjsX X sh.targetClass d
+    let shapes := reach (fun s => (objsX X s sh.node).filter fun t => isA X t sh.NodeShape)
+      fuel targeting []
+    uniqF (shapes.flatMap (propertiesOf X)) |>.map (c, ·)
+
 -- @tg: implements:: [[openspec:shacl-core#Shape schemas]] {note: "shared component reading"}
 -- @tg: implements:: [[openspec:shacl-core#Ill-formed shapes are input errors]] {note: "patterns and references"}
 /-- Read the shape at node `n`, with the shapes it refers to left as their nodes. -/
@@ -222,13 +252,22 @@ private def isA (n : Term) (c : IRI) : Bool := instB X n (.iri c)
       else pure []
     for m in o sh.qualifiedMinCount do comps := comps.push (.qualifiedMin qs (← natOf m) sibs)
     for m in o sh.qualifiedMaxCount do comps := comps.push (.qualifiedMax qs (← natOf m) sibs)
-  if ← flagOf (o sh.closed) then
-    let fromPaths := (o sh.property).flatMap fun ps => (objsX X ps sh.path).filterMap fun
-      | .iri i => some i
-      | _ => none
+  let byTypes := (o sh.closed).contains (.iri sh.ByTypes)
+  let closed ← if byTypes then pure true else flagOf (o sh.closed)
+  if closed then
     let ignored ← (o sh.ignoredProperties).flatMapM fun l => do
       (← listOf X l).mapM iriOf
-    comps := comps.push (lc <| .closed (fromPaths ++ ignored))
+    if byTypes then
+      comps := comps.push (lc <| .closedByTypes (propertiesByClass X) (rdf.type :: ignored))
+    else
+      comps := comps.push (lc <| .closed (propertiesOf X n ++ ignored))
+  for v in o sh.minListLength do comps := comps.push (lc <| .minListLength (← natOf v))
+  for v in o sh.maxListLength do comps := comps.push (lc <| .maxListLength (← natOf v))
+  for v in o sh.uniqueMembers do
+    comps := comps.push (lc <| .uniqueMembers (← flagOf [v]))
+  for v in o sh.uniqueValuesFor do
+    let props ← (← unionOf X v).mapM iriOf
+    comps := comps.push (lc <| .uniqueValuesFor props targets)
   for v in o sh.hasValue do comps := comps.push (lc <| .hasValue v)
   for l in o sh.in do comps := comps.push (lc <| .test (.in_ (← listOf X l)))
   let severity := (o sh.severity).head?.getD (.iri sh.Violation)

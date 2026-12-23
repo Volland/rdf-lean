@@ -82,4 +82,56 @@ private def reified : String := "ex:r rdf:reifies <<( ex:a ex:p ex:b )>> . ex:q 
 #guard reports "ex:S sh:targetNode ex:a ; sh:property [ sh:path ex:primaryEmail ; sh:subsetOf ex:email ] ."
   "ex:a ex:primaryEmail ex:x, ex:y ; ex:email ex:x ." [("SubsetOf", ex "y")]
 
+/-! ## List components -/
+
+private def lists (component : String) : String := s!"ex:S sh:targetNode ex:l ; {component} ."
+
+-- @tg: verifies:: [[openspec:shacl12-core#List components#The empty list has length zero]] {level: unit}
+#guard reports "ex:S sh:targetNode rdf:nil ; sh:minListLength 1 ." ""
+  [("MinListLength", "<http://www.w3.org/1999/02/22-rdf-syntax-ns#nil>")]
+#guard reports "ex:S sh:targetNode rdf:nil ; sh:maxListLength 0 ." "" []
+
+-- @tg: verifies:: [[openspec:shacl12-core#List components#A cyclic or branching list is not a list]] {level: unit}
+#guard reports (lists "sh:minListLength 0") "ex:l rdf:first 1 ; rdf:rest ex:l ." [("MinListLength", ex "l")]
+#guard reports (lists "sh:uniqueMembers false")
+  "ex:l rdf:first 1, 2 ; rdf:rest rdf:nil ." [("UniqueMembers", ex "l")]
+#guard reports (lists "sh:uniqueMembers false") "ex:l rdf:first 1 ; rdf:rest ( 1 ) ." []
+
+/-! ## Unique values -/
+
+private def keys (props : String) : String := s!"ex:S sh:targetClass ex:R ; sh:uniqueValuesFor {props} ."
+private def lit (v : String) : String := s!"<{v}>"
+
+-- @tg: verifies:: [[openspec:shacl12-core#Unique values#Two records share an identifier]] {level: unit}
+#guard reports (keys "ex:id") "ex:a a ex:R ; ex:id \"7\" . ex:b a ex:R ; ex:id \"7\" . ex:c a ex:R ; ex:id \"8\" ."
+  [("UniqueValuesFor", ""), ("UniqueValuesFor", "")]
+
+-- @tg: verifies:: [[openspec:shacl12-core#Unique values#A key of two properties]] {level: unit}
+#guard reports (keys "( ex:country ex:number )")
+  "ex:a a ex:R ; ex:country \"fi\" ; ex:number 1 . ex:b a ex:R ; ex:country \"fi\" ; ex:number 2 ." []
+
+-- @tg: verifies:: [[openspec:shacl12-core#Unique values#Equal numbers of different datatypes differ]] {level: unit}
+#guard reports (keys "ex:id") "ex:a a ex:R ; ex:id \"4\"^^xsd:integer . ex:b a ex:R ; ex:id \"04\"^^xsd:byte ." []
+
+-- @tg: verifies:: [[openspec:shacl12-core#Unique values#Keys behind sh:node]] {level: unit}
+#guard reports "ex:O sh:targetNode ex:out ; sh:node ex:S . ex:S sh:targetClass ex:R ; sh:uniqueValuesFor ex:id ."
+  "ex:a a ex:R ; ex:id 1 . ex:out ex:id 1 ." [("Node", ex "out")]
+
+/-! ## Closing by types -/
+
+private def student : String := "ex:s a ex:Student ; ex:name \"S\" ."
+private def people (closed : String) : String :=
+  s!"ex:Student a rdfs:Class, sh:NodeShape ; rdfs:subClassOf ex:Person ; sh:closed {closed} ; \
+     sh:ignoredProperties ( rdf:type ) . \
+     ex:Person a rdfs:Class, sh:NodeShape ; sh:property [ sh:path ex:name ] ."
+
+-- @tg: verifies:: [[openspec:shacl12-core#Closing by types#Properties of a superclass are allowed]] {level: unit}
+#guard reports (people "sh:ByTypes") student []
+#guard reports (people "true") student [("Closed", "\"S\"")]
+
+-- @tg: verifies:: [[openspec:shacl12-core#Collection of properties by type#A cyclic class hierarchy]] {level: unit}
+#guard reports "ex:A a rdfs:Class, sh:NodeShape ; rdfs:subClassOf ex:B ; sh:closed sh:ByTypes ;
+    sh:targetNode ex:x . ex:B a rdfs:Class, sh:NodeShape ; rdfs:subClassOf ex:A ;
+    sh:property [ sh:path ex:p ] ." "ex:x a ex:A ; ex:p 1 ." []
+
 end LeanRDF.Shacl.Tests12

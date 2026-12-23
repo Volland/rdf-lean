@@ -33,7 +33,7 @@ private def shape (body : String) : String := "ex:S a sh:NodeShape ; sh:targetNo
 
 -- @tg: verifies:: [[openspec:shacl-core#Unsupported shapes are input errors#A SHACL 1.2 parameter is refused]] {level: unit}
 #guard refused (shape "sh:property ex:P . ex:P sh:path ex:age ; sh:reifierShape ex:R .") "shacl#reifierShape>"
-#guard refused (shape "sh:property ex:P . ex:P sh:path ex:age ; sh:minListLength 1 .") "shacl#minListLength>"
+#guard refused (shape "sh:property ex:P . ex:P sh:path ex:age ; sh:singleLine true .") "shacl#singleLine>"
 
 -- @tg: verifies:: [[openspec:shacl-core#Unsupported shapes are input errors#A SPARQL constraint is refused]] {level: unit}
 #guard refused (shape "sh:sparql [ sh:select \"SELECT $this WHERE { $this ?p ?o }\" ] .") "shacl#sparql>"
@@ -61,7 +61,7 @@ private def shape (body : String) : String := "ex:S a sh:NodeShape ; sh:targetNo
   "shacl#entailment>"
 
 -- @tg: verifies:: [[openspec:shacl-core#Unsupported shapes are input errors#A value with another meaning is refused]] {level: unit}
-#guard refused (shape "sh:closed sh:ByTypes .") "not a boolean"
+#guard refused (shape "sh:closed ex:Other .") "not a boolean"
 #guard refused (shape "sh:targetClass ( ex:C ex:D ) .") "not an IRI"
 #guard refused "ex:S a sh:NodeShape ; sh:targetNode [ sh:select \"…\" ] ." "not a target node"
 #guard read "ex:S a sh:NodeShape ; sh:targetNode _:b ; sh:nodeKind sh:BlankNode ." 1
