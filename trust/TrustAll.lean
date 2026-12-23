@@ -174,6 +174,7 @@ import LeanRDFShacl.Report
 import LeanRDFShacl.Run
 import LeanRDFShacl.Semantics
 import LeanRDFShacl.Shapes
+import LeanRDFShacl.Support
 import LeanRDFShacl.Validate
 import LeanRDFShacl.Vocab
 -- ShaclTests (shacl)
@@ -183,6 +184,7 @@ import ShaclTests.Examples
 import ShaclTests.Module
 import ShaclTests.Oxilite
 import ShaclTests.Scenarios
+import ShaclTests.Support
 import ShaclTests.W3C
 -- LeanRDFStatements (statements)
 import LeanRDFStatements

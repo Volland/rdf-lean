@@ -1,4 +1,5 @@
 import ShaclTests.Scenarios
+import ShaclTests.Support
 import ShaclTests.Oxilite
 import ShaclTests.Axioms
 import ShaclTests.Examples
