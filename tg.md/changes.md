@@ -524,23 +524,23 @@ The SHACL reader refuses ill-formed shapes whose constraint would be lost, and s
 
 Changes capability `shacl-core`. Depends on [[changes#reject-unsupported-shacl]]. Follows from [[decisions#Unsupported shapes are refused, not ignored]] and [[decisions#Every severity counts against conformance]].
 
-- status:: proposed
+- status:: applied
 
 ## add-shacl12-core
 
 SHACL 1.2 Core components close to those proven today: reifier shapes for provenance, unions, path-valued property pairs, list components, keys, explicit targets and settings per constraint.
 
-New capability `shacl12-core`, with changes to `shacl-core` and `write-gate`. Also closing by types and constant `sh:values` and `sh:defaultValue`. Two refactors come first: what a component reads, and one type for components without shape references. Depends on [[changes#tighten-shacl-reader]].
+New capability `shacl12-core`, with changes to `shacl-core` and `write-gate`. Also closing by types and constant `sh:values` and `sh:defaultValue`. Two refactors come first: what a component reads, and one type for components without shape references. Depends on [[changes#tighten-shacl-reader]]. See [[decisions#Components declare what they read]], [[decisions#Settings stand beside components]] and [[decisions#Shapes named by the data]].
 
-- status:: proposed
+- status:: applied
 
 ## add-shacl12-conditional-shapes
 
 SHACL 1.2 features that extend the recursion theory: `sh:condition` and `sh:targetWhere`.
 
-New capability `shacl12-conditional`, with a change to `shacl-core`. Depends on [[changes#add-shacl12-core]]. Extends [[decisions#Recursive shapes by the well-founded violation fixpoint]].
+New capability `shacl12-conditional`, with a change to `shacl-core`. Depends on [[changes#add-shacl12-core]]. Extends [[decisions#Recursive shapes by the well-founded violation fixpoint]]. See [[decisions#A condition is a negative reference]] and [[decisions#Targets by shape are read off the typing]].
 
-- status:: proposed
+- status:: applied
 
 ## add-sparql-rl-rules
 

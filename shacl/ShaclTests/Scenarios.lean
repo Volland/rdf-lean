@@ -27,15 +27,15 @@ private def friendShapes : Graph := ttl
 
 -- @tg: verifies:: [[openspec:shacl-core#Shapes#Property shape with a path]] {level: unit}
 #guard match readShapes friendShapes with
-  | .ok [s] =>
+  | .ok (s :: _) =>
     (match s.targets with
-      | [.class_ c] => c == ex "Person"
+      | [.class_ c, .explicit _] => c == ex "Person"
       | _ => false) &&
     (match s.comps with
       | [.property p] =>
         p.path == some (.seq [.pred (exI "knows"), .pred (exI "name")]) &&
         (match p.comps with
-          | [.minCount 1] => true
+          | [.loc (.minCount 1)] => true
           | _ => false)
       | _ => false)
   | _ => false
@@ -51,7 +51,7 @@ private def friendShapes : Graph := ttl
 private def students : Graph := ttl "ex:a a ex:Student . ex:Student rdfs:subClassOf ex:Person ."
 
 private def personClass : Shape :=
-  .mk (ex "S") none [.node (ex "a")] [.class_ (ex "Person")] false (.iri sh.Violation) []
+  .mk (ex "S") none [.node (ex "a")] [.loc (.class_ [ex "Person"])] false (.iri sh.Violation) [] [] [] []
 
 -- @tg: verifies:: [[openspec:shacl-core#SHACL Core semantics#Class membership follows subClassOf]] {level: unit}
 /-- `ex:a` is a SHACL instance of `ex:Person` through `rdfs:subClassOf`, so it conforms. -/
@@ -93,7 +93,7 @@ private def nameShapes : Graph := ttl
 #guard let rep := validate people (shapesOf nameShapes)
   !rep.conforms && match rep.results with
     | [r] => r.focus == ex "bob" && r.path == some (.pred (exI "name")) &&
-        r.component == Component.iri (.minCount 1) && r.source == ex "NameP"
+        r.component == Component.iri (.loc (.minCount 1)) && r.source == ex "NameP"
     | _ => false
 
 /-- The data graph does not conform, as a theorem. -/
@@ -171,6 +171,6 @@ private def hasValueShape : List Shape := shapesOf
      .triple (ex "a") (ex "p") (ex "b")⟩)
 
 -- @tg: verifies:: [[openspec:shacl-core#Triple terms in validation#hasValue matches a triple term]] {level: unit}
-#guard (validate reifiedData hasValueShape).conforms && hasValueShape.length == 1
+#guard (validate reifiedData hasValueShape).conforms && hasValueShape.length == 2
 
 end LeanRDF.Shacl.Tests

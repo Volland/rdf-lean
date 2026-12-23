@@ -42,20 +42,42 @@ def Result.toJsonObj (r : Result) : Json :=
      ("severity", Json.str r.severity.toNTriples),
      ("messages", Json.arr (r.messages.map (Json.str ·.toNTriples)).toArray)]
 
+-- @tg: implements:: [[openspec:shacl12-core#Explicit shape targets]]
+-- @tg: implements:: [[openspec:write-gate#Explicit targets at the gate]]
+/-- The triples `x sh:shape S` of the data graph whose `S` is not a shape of the schema, as
+pairs `(x, S)`: nothing would check `x` against it. -/
+def missingShapes (G : Graph) (σ : Schema) : List (Term × Term) :=
+  let ids : Std.HashSet Term := Std.HashSet.ofList (σ.shapes.toList.map (·.id))
+  (G.toList.filter fun t => t.p == .iri sh.shape && !ids.contains t.o).map fun t => (t.s, t.o)
+
+open Lean (Json) in
+-- @tg: implements:: [[openspec:shacl-core#The verdict counts what it checked]]
+/-- The number of pairs of a focus node and a shape that validation checks: those of the
+shapes that are not deactivated. -/
+def focusCount (G : Graph) (σ : Schema) : Nat :=
+  let X := GIdx.build G
+  -- selected focus nodes are read off the typing
+  let pairs := if σ.shapes.all (·.wheres.isEmpty) then fociX X σ
+    else candidatesX X σ (certainB X σ (universeX X σ (seedsX X σ)))
+  (pairs.filter fun (_, i) => !(σ.get i).deactivated).length
+
 open Lean (Json) in
 -- @tg: implements:: [[openspec:shacl-core#SHACL JSON verdict]]
 /-- The JSON verdict of a schema report: `proven` (exit 0) when the data conforms, by
 `validateSchema_conforms`; otherwise `rejected` (exit 1), the exit code of the command line,
-with the reason (`violation` or `undetermined`), each result (a violation, by
+with the reason (`violation` or `undetermined`), the number of shapes read and of focus pairs
+validated (`focusCount`), each result (a violation, by
 `validateSchema_sound`) and each undetermined focus node (by `validateSchema_undetermined`). -/
-def SchemaReport.toVerdict (σ : Schema) (rep : SchemaReport) : Json :=
+def SchemaReport.toVerdict (σ : Schema) (rep : SchemaReport) (focusNodes : Nat) : Json :=
   let thms := ["validateSchema_conforms"] ++
     (if rep.results.isEmpty then [] else ["validateSchema_sound"]) ++
     (if rep.undetermined.isEmpty then [] else ["validateSchema_undetermined"])
   Json.mkObj <|
     [("verdict", Json.str (if rep.conforms then "proven" else "rejected")),
      ("exit", Lean.toJson (if rep.conforms then 0 else 1 : Nat)),
-     ("conforms", Json.bool rep.conforms)] ++
+     ("conforms", Json.bool rep.conforms),
+     ("shapes", Lean.toJson σ.size),
+     ("focusNodes", Lean.toJson focusNodes)] ++
     (if rep.conforms then [] else
       [("reason", Json.str (if rep.results.isEmpty && !rep.undetermined.isEmpty then "undetermined"
         else "violation"))]) ++
@@ -88,9 +110,12 @@ def runCommand (args : List String) : IO (UInt32 × String) := do
     match readSchema SG with
     | .error e => return fail s!"shapes: {e}"
     | .ok σ =>
+      if let (x, s) :: _ := missingShapes G σ then
+        return fail s!"data: {x.toNTriples} names the shape {s.toNTriples} by sh:shape, which \
+          the shapes graph does not have"
       let rep := validateSchema G σ
       return (if rep.conforms then 0 else 1,
-        if json then (rep.toVerdict σ).compress else rep.toTurtle σ)
+        if json then (rep.toVerdict σ (focusCount G σ)).compress else rep.toTurtle σ)
   | _ => return fail usage
 
 end LeanRDF.Shacl

@@ -165,6 +165,8 @@ def reasonsJson (rej : Rejection) : Json :=
     ("shacl", Json.arr (rej.shacl.map resultJson).toArray),
     ("undetermined", Json.arr (rej.undetermined.map fun (x, s) =>
       Json.mkObj [("focus", Json.str x.toNTriples), ("shape", Json.str s.toNTriples)]).toArray),
+    ("missingShapes", Json.arr (rej.missingShapes.map fun (x, s) =>
+      Json.mkObj [("focus", Json.str x.toNTriples), ("shape", Json.str s.toNTriples)]).toArray),
     ("certificates", Json.arr (rej.certificates.map fun (t, e) =>
       Json.mkObj [("triple", Json.str (tripleText t)), ("error", Json.str (clip e))]).toArray),
     ("clashes", Json.arr (rej.clashes.map fun (r, k) =>
@@ -178,6 +180,8 @@ def reasonsJson (rej : Rejection) : Json :=
 def reasonsText (rej : Rejection) : List String :=
   rej.shacl.map resultText ++
   rej.undetermined.map (fun (x, s) => undeterminedText x s) ++
+  rej.missingShapes.map (fun (x, s) =>
+    s!"  SHACL: {x.toNTriples} names the shape {s.toNTriples} by sh:shape, which the shapes graph does not have") ++
   rej.certificates.map (fun (t, e) => s!"  Certificate of {tripleText t} rejected: {clip e}") ++
   rej.clashes.map (fun (r, k) => s!"  Clash under {r.name}: {clip k} (by {r.clashTheoremName}, the post-state has no model)") ++
   (rej.model.map fun m => [s!"  Model: {clip m.text}"]).getD [] ++
@@ -209,7 +213,7 @@ def run (args : List String) : IO (UInt32 × String) := do
   let c := checks i
   let consistency := consistencyOf i c
   let summary :=
-    s!"LeanRDF gate: {i.delta.added.length} added ({i.delta.derived.length} derived), {i.delta.remove.length} removed; post-state {i.post.size} triples, {(i.schema.shapes.filter (!·.targets.isEmpty)).size} shapes, policy {i.policy.name}"
+    s!"LeanRDF gate: {i.delta.added.length} added ({i.delta.derived.length} derived), {i.delta.remove.length} removed; post-state {i.post.size} triples, {(i.schema.shapes.filter (fun r => r.targets.any (·.stated) || !r.wheres.isEmpty)).size} shapes, policy {i.policy.name}"
   match admit i with
   | .ok rs =>
     let lines := rs.map Record.toJsonLine
@@ -251,6 +255,8 @@ def run (args : List String) : IO (UInt32 × String) := do
       | _ =>
         if rej.shacl.isEmpty && !rej.undetermined.isEmpty then
           "Verdict: REJECTED. A focus node of the post-state is undetermined under the recursive shapes; it is neither proven to conform nor to violate."
+        else if rej.shacl.isEmpty && !rej.missingShapes.isEmpty then
+          "Verdict: REJECTED. The post-state names a shape the shapes graph does not have, so nothing checks that node against it."
         else if rej.shacl.isEmpty then "Verdict: REJECTED. The require-model policy needs a model of the post-state."
         else "Verdict: REJECTED. The post-state does not conform to the shapes; each result above is a real violation (by reject_sound)."
     return (code, "\n".intercalate ([summary] ++ reasonsText rej ++ [head]))

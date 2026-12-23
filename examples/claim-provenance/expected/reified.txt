@@ -1,0 +1,31 @@
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix lrsh: <https://volland.github.io/rdf-lean/ns/shacl#> .
+
+[ a sh:ValidationReport ;
+  sh:conforms false ;
+  lrsh:reason "violation" ;
+  sh:result
+    [ a sh:ValidationResult ;
+      sh:focusNode <http://example.org/bob> ;
+      sh:resultPath <http://example.org/age> ;
+      sh:value "41"^^<http://www.w3.org/2001/XMLSchema#integer> ;
+      sh:sourceShape _:shapes_genid1 ;
+      sh:sourceConstraintComponent <http://www.w3.org/ns/shacl#ReifierShapeConstraintComponent> ;
+      sh:resultSeverity <http://www.w3.org/ns/shacl#Violation> ],
+    [ a sh:ValidationResult ;
+      sh:focusNode <http://example.org/carol> ;
+      sh:resultPath <http://example.org/age> ;
+      sh:value "25"^^<http://www.w3.org/2001/XMLSchema#integer> ;
+      sh:sourceShape _:shapes_genid1 ;
+      sh:sourceConstraintComponent <http://www.w3.org/ns/shacl#ReifierShapeConstraintComponent> ;
+      sh:resultSeverity <http://www.w3.org/ns/shacl#Violation> ],
+    [ a sh:ValidationResult ;
+      sh:focusNode <http://example.org/erin> ;
+      sh:resultPath <http://example.org/age> ;
+      sh:value "19"^^<http://www.w3.org/2001/XMLSchema#integer> ;
+      sh:sourceShape _:shapes_genid1 ;
+      sh:sourceConstraintComponent <http://www.w3.org/ns/shacl#ReifierShapeConstraintComponent> ;
+      sh:resultSeverity <http://www.w3.org/ns/shacl#Violation> ]
+] .
+
+# exit 1

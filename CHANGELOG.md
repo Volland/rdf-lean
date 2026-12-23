@@ -4,8 +4,20 @@ Notable changes to LeanRDF, newest first. Each release is tagged `vX.Y.Z`; the m
 
 ## Unreleased
 
+### Added
+
+- **SHACL 1.2 Core components** (`add-shacl12-core`): reifier shapes and required reification, `sh:TripleTerm`, unions of classes, datatypes and node kinds, path-valued property pairs and `sh:subsetOf`, `sh:someValue`, `sh:rootClass`, the list components, `sh:uniqueValuesFor`, `sh:closed sh:ByTypes`, constant `sh:values` and `sh:defaultValue`, `sh:shape` targets and `sh:ShapeClass`, and severity, message and deactivation per constraint. `schemaConforms_conservative` proves conformance of SHACL 1.0 shapes unchanged. `examples/claim-provenance/`.
+- **Conditional shapes and targets by shape** (`add-shacl12-conditional-shapes`): `sh:condition` and `sh:targetWhere`, under recursion too. Both were refused before. The statement of `validateSchema_undetermined` now covers nodes whose selection by `sh:targetWhere` is undetermined; for schemas without it, it says what it said.
+
+### Changed
+
+- **Breaking:** `sh:uniqueLang` separates base directions, so `"A"@ar--ltr` beside `"A"@ar--rtl` is no longer a violation.
+- **Breaking:** `sh:shape` in the data graph adds focus nodes. Naming a shape that does not exist is an input error for `leanrdf-shacl` (exit 3) and a rejection at the gate (exit 1).
+- **Breaking:** `sh:defaultValue` is a value node when there is no other, so it can make a node conform that violated `sh:minCount` before. A default on a blank node, with several values or on a path that is not a predicate is a read error.
+
 ### Fixed
 
+- **SHACL: ill-formed shapes are input errors** (`tighten-shacl-reader`). Some shapes still lost a constraint and reported `proven`: a misspelt target on an undeclared shape, an unusable `sh:pattern` under `sh:not`, a path node with two operators, and `sh:node ex:Typo`. `readShapes` and `readSchema` now refuse these, two values of a single-valued property such as `sh:severity`, and, on shapes read through negation, severities other than `sh:Violation`, `sh:Warning` and `sh:Info`. **Shapes graphs with these faults now fail to load.** The JSON verdict of `leanrdf-shacl` gains `shapes` and `focusNodes`.
 - **SHACL: unsupported shapes are input errors** (`reject-unsupported-shacl`). The reader ignored what it did not know, so shapes with `sh:reifierShape`, `sh:sparql` or a typo such as `sh:minCuont` were validated without that constraint and reported `proven`, exit 0. `readShapes` and `readSchema` now return an error, and `leanrdf-shacl` and `leanrdf-gate` exit 3 and name the shape and the property. Also refused: parameters of declared constraint components, settings on reified parameters, `sh:targetWhere`, `sh:target`, `sh:ShapeClass`, `sh:entailment`, non-boolean values of boolean parameters, non-IRI `sh:class` and `sh:targetClass` values, blank-node target nodes, and a `sh:property` value without `sh:path`. Annotations and deactivated shapes are read as before. **Shapes graphs that relied on an ignored constraint now fail to load**: remove it, or put it in a shape with `sh:deactivated true`.
 
 ## 0.14.1 — 2026-12-16

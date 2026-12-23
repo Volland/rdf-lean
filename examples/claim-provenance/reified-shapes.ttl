@@ -1,0 +1,21 @@
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix ex: <http://example.org/> .
+
+# Every age in memory is a claim: an integer that somebody reifies (SHACL 1.2).
+ex:PersonShape a sh:NodeShape ;
+  sh:targetSubjectsOf ex:age ;
+  sh:property [
+    sh:path ex:age ;
+    sh:datatype xsd:integer ;
+    sh:reifierShape ex:ClaimShape ;
+    sh:reificationRequired true
+  ] .
+
+# A claim says where it comes from and when it was made, and nothing else.
+ex:ClaimShape a sh:NodeShape ;
+  sh:closed true ;
+  sh:ignoredProperties ( rdf:reifies ) ;
+  sh:property [ sh:path ex:source ; sh:minCount 1 ; sh:nodeKind sh:IRI ] ;
+  sh:property [ sh:path ex:date ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:dateTime ] .

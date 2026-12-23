@@ -25,15 +25,7 @@ namespace LeanRDF.Shacl
 /-- A constraint component whose shape references are of type `ρ`: indices into a schema
 (`RComponent`), or the shape nodes of a shapes graph while it is read. -/
 inductive RComp (ρ : Type) where
-  | test (t : TermTest)
-  | class_ (c : Term)
-  | minCount (n : Nat)
-  | maxCount (n : Nat)
-  | uniqueLang
-  | equals (p : IRI)
-  | disjoint (p : IRI)
-  | lessThan (p : IRI)
-  | lessThanOrEquals (p : IRI)
+  | loc (c : LocalComp)
   | not (s : ρ)
   | and (ss : List ρ)
   | or (ss : List ρ)
@@ -42,8 +34,9 @@ inductive RComp (ρ : Type) where
   | property (s : ρ)
   | qualifiedMin (s : ρ) (n : Nat) (siblings : List ρ)
   | qualifiedMax (s : ρ) (n : Nat) (siblings : List ρ)
-  | closed (allowed : List IRI)
-  | hasValue (t : Term)
+  | someValue (s : ρ)
+  | memberShape (s : ρ)
+  | reifierShape (s : ρ) (required : Bool)
   deriving Inhabited
 
 -- @tg: implements:: [[openspec:shacl-core#Shape schemas]]
@@ -59,12 +52,18 @@ structure RShapeOf (ρ : Type) where
   deactivated : Bool
   severity : Term
   messages : List Term
+  settings : List Setting
+  /-- The `sh:condition` shapes: the components are checked when the focus node conforms to
+  all of them. -/
+  conditions : List ρ
+  /-- The `sh:targetWhere` shapes: the nodes that conform to one of them are focus nodes. -/
+  wheres : List ρ
 
 /-- A shape of a schema. -/
 abbrev RShape := RShapeOf Nat
 
 instance {ρ : Type} : Inhabited (RShapeOf ρ) :=
-  ⟨⟨.iri default, none, [], [], false, .iri sh.Violation, []⟩⟩
+  ⟨⟨.iri default, none, [], [], false, .iri sh.Violation, [], [], [], []⟩⟩
 
 /-- Shapes numbered by their position, with references held as indices. -/
 structure Schema where
@@ -77,15 +76,7 @@ variable {ρ σ : Type}
 
 /-- Replace each reference. -/
 def map (f : ρ → σ) : RComp ρ → RComp σ
-  | .test t => .test t
-  | .class_ c => .class_ c
-  | .minCount n => .minCount n
-  | .maxCount n => .maxCount n
-  | .uniqueLang => .uniqueLang
-  | .equals p => .equals p
-  | .disjoint p => .disjoint p
-  | .lessThan p => .lessThan p
-  | .lessThanOrEquals p => .lessThanOrEquals p
+  | .loc c => .loc c
   | .not s => .not (f s)
   | .and ss => .and (ss.map f)
   | .or ss => .or (ss.map f)
@@ -94,20 +85,13 @@ def map (f : ρ → σ) : RComp ρ → RComp σ
   | .property s => .property (f s)
   | .qualifiedMin s n sibs => .qualifiedMin (f s) n (sibs.map f)
   | .qualifiedMax s n sibs => .qualifiedMax (f s) n (sibs.map f)
-  | .closed a => .closed a
-  | .hasValue t => .hasValue t
+  | .someValue s => .someValue (f s)
+  | .memberShape s => .memberShape (f s)
+  | .reifierShape s required => .reifierShape (f s) required
 
 /-- Replace each reference, in a monad. -/
 def mapM {m : Type → Type} [Monad m] (f : ρ → m σ) : RComp ρ → m (RComp σ)
-  | .test t => pure (.test t)
-  | .class_ c => pure (.class_ c)
-  | .minCount n => pure (.minCount n)
-  | .maxCount n => pure (.maxCount n)
-  | .uniqueLang => pure .uniqueLang
-  | .equals p => pure (.equals p)
-  | .disjoint p => pure (.disjoint p)
-  | .lessThan p => pure (.lessThan p)
-  | .lessThanOrEquals p => pure (.lessThanOrEquals p)
+  | .loc c => pure (.loc c)
   | .not s => return .not (← f s)
   | .and ss => return .and (← ss.mapM f)
   | .or ss => return .or (← ss.mapM f)
@@ -116,27 +100,20 @@ def mapM {m : Type → Type} [Monad m] (f : ρ → m σ) : RComp ρ → m (RComp
   | .property s => return .property (← f s)
   | .qualifiedMin s n sibs => return .qualifiedMin (← f s) n (← sibs.mapM f)
   | .qualifiedMax s n sibs => return .qualifiedMax (← f s) n (← sibs.mapM f)
-  | .closed a => pure (.closed a)
-  | .hasValue t => pure (.hasValue t)
+  | .someValue s => return .someValue (← f s)
+  | .memberShape s => return .memberShape (← f s)
+  | .reifierShape s required => return .reifierShape (← f s) required
 
 /-- The references of a component, each once per occurrence. -/
 def targets : RComp ρ → List ρ
-  | .not s | .node s | .property s => [s]
+  | .not s | .node s | .property s | .someValue s | .memberShape s | .reifierShape s _ => [s]
   | .and ss | .or ss | .xone ss => ss
   | .qualifiedMin s _ sibs | .qualifiedMax s _ sibs => s :: sibs
   | _ => []
 
 /-- The `sh:sourceConstraintComponent` of a component. -/
 def iri : RComp ρ → IRI
-  | .test t => t.iri
-  | .class_ _ => cc "Class"
-  | .minCount _ => cc "MinCount"
-  | .maxCount _ => cc "MaxCount"
-  | .uniqueLang => cc "UniqueLang"
-  | .equals _ => cc "Equals"
-  | .disjoint _ => cc "Disjoint"
-  | .lessThan _ => cc "LessThan"
-  | .lessThanOrEquals _ => cc "LessThanOrEquals"
+  | .loc c => c.iri
   | .not _ => cc "Not"
   | .and _ => cc "And"
   | .or _ => cc "Or"
@@ -145,8 +122,9 @@ def iri : RComp ρ → IRI
   | .property _ => cc "Property"
   | .qualifiedMin .. => cc "QualifiedMinCount"
   | .qualifiedMax .. => cc "QualifiedMaxCount"
-  | .closed _ => cc "Closed"
-  | .hasValue _ => cc "HasValue"
+  | .someValue _ => cc "SomeValue"
+  | .memberShape _ => cc "MemberShape"
+  | .reifierShape .. => cc "ReifierShape"
 
 end RComp
 
@@ -170,6 +148,15 @@ theorem get_of_ge {i : Nat} (h : σ.size ≤ i) : σ.get i = default := by
 theorem comps_of_ge {i : Nat} (h : σ.size ≤ i) : (σ.get i).comps = [] := by
   rw [get_of_ge σ h]; rfl
 
+theorem conditions_of_ge {i : Nat} (h : σ.size ≤ i) : (σ.get i).conditions = [] := by
+  rw [get_of_ge σ h]; rfl
+
+theorem lt_of_mem_conditions {i j : Nat} (h : j ∈ (σ.get i).conditions) : i < σ.size := by
+  apply Classical.byContradiction
+  intro hn
+  rw [conditions_of_ge σ (Nat.le_of_not_lt hn)] at h
+  exact absurd h List.not_mem_nil
+
 theorem lt_of_mem_comps {i : Nat} {c : RComponent} (h : c ∈ (σ.get i).comps) : i < σ.size := by
   apply Classical.byContradiction
   intro hn
@@ -185,11 +172,15 @@ abbrev FlatAcc := List (RShape × Shape)
 
 mutual
 /-- Number a tree shape after its subshapes: the extended list of shapes, each with the tree
-it stands for, and the index of the shape. Only a shape read with `top` keeps its targets. -/
+it stands for, and the index of the shape. Only a shape read with `top` keeps its targets and
+selecting shapes. -/
 def flatShape (top : Bool) (acc : FlatAcc) : Shape → FlatAcc × Nat
-  | s@(.mk id path tg comps deact sev msgs) =>
+  | s@(.mk id path tg comps deact sev msgs sets conds wheres) =>
     let r := flatComps acc comps
-    (r.1 ++ [(⟨id, path, if top then tg else [], r.2, deact, sev, msgs⟩, s)], r.1.length)
+    let c := flatList r.1 conds
+    let w := if top then flatList c.1 wheres else (c.1, [])
+    (w.1 ++ [(⟨id, path, if top then tg else [], r.2, deact, sev, msgs, sets, c.2, w.2⟩, s)],
+      w.1.length)
 def flatComps (acc : FlatAcc) : List Component → FlatAcc × List RComponent
   | [] => (acc, [])
   | c :: cs =>
@@ -197,15 +188,7 @@ def flatComps (acc : FlatAcc) : List Component → FlatAcc × List RComponent
     let r' := flatComps r.1 cs
     (r'.1, r.2 :: r'.2)
 def flatComp (acc : FlatAcc) : Component → FlatAcc × RComponent
-  | .test t => (acc, .test t)
-  | .class_ c => (acc, .class_ c)
-  | .minCount n => (acc, .minCount n)
-  | .maxCount n => (acc, .maxCount n)
-  | .uniqueLang => (acc, .uniqueLang)
-  | .equals p => (acc, .equals p)
-  | .disjoint p => (acc, .disjoint p)
-  | .lessThan p => (acc, .lessThan p)
-  | .lessThanOrEquals p => (acc, .lessThanOrEquals p)
+  | .loc c => (acc, .loc c)
   | .not s => let r := flatShape false acc s; (r.1, .not r.2)
   | .and ss => let r := flatList acc ss; (r.1, .and r.2)
   | .or ss => let r := flatList acc ss; (r.1, .or r.2)
@@ -220,8 +203,9 @@ def flatComp (acc : FlatAcc) : Component → FlatAcc × RComponent
     let r := flatShape false acc s
     let r' := flatList r.1 sibs
     (r'.1, .qualifiedMax r.2 n r'.2)
-  | .closed a => (acc, .closed a)
-  | .hasValue t => (acc, .hasValue t)
+  | .someValue s => let r := flatShape false acc s; (r.1, .someValue r.2)
+  | .memberShape s => let r := flatShape false acc s; (r.1, .memberShape r.2)
+  | .reifierShape s required => let r := flatShape false acc s; (r.1, .reifierShape r.2 required)
 def flatList (acc : FlatAcc) : List Shape → FlatAcc × List Nat
   | [] => (acc, [])
   | s :: ss =>
@@ -252,26 +236,19 @@ noncomputable def idx (S : List Shape) (s : Shape) : Nat := (subshapes S).findId
 
 mutual
 /-- Index `k` of `σ` stands for the tree `s`: the same node, path, flag, severity, messages and
-components, with each reference an index standing for the referenced tree. Targets are not
-compared. -/
+components and conditions, with each reference an index standing for the referenced tree.
+Targets and selecting shapes are not compared. -/
 def Rep (σ : Schema) (k : Nat) : Shape → Prop
-  | .mk id path _ comps deact sev msgs =>
+  | .mk id path _ comps deact sev msgs _ conds _ =>
     k < σ.size ∧ (σ.get k).id = id ∧ (σ.get k).path = path ∧ (σ.get k).deactivated = deact ∧
-      (σ.get k).severity = sev ∧ (σ.get k).messages = msgs ∧ CompsRep σ (σ.get k).comps comps
+      (σ.get k).severity = sev ∧ (σ.get k).messages = msgs ∧ CompsRep σ (σ.get k).comps comps ∧
+      ListRep σ (σ.get k).conditions conds
 def CompsRep (σ : Schema) : List RComponent → List Component → Prop
   | [], [] => True
   | rc :: rcs, c :: cs => CompRep σ rc c ∧ CompsRep σ rcs cs
   | _, _ => False
 def CompRep (σ : Schema) : RComponent → Component → Prop
-  | .test t, .test t' => t = t'
-  | .class_ c, .class_ c' => c = c'
-  | .minCount n, .minCount n' => n = n'
-  | .maxCount n, .maxCount n' => n = n'
-  | .uniqueLang, .uniqueLang => True
-  | .equals p, .equals p' => p = p'
-  | .disjoint p, .disjoint p' => p = p'
-  | .lessThan p, .lessThan p' => p = p'
-  | .lessThanOrEquals p, .lessThanOrEquals p' => p = p'
+  | .loc c, .loc c' => c = c'
   | .not j, .not s => Rep σ j s
   | .and js, .and ss => ListRep σ js ss
   | .or js, .or ss => ListRep σ js ss
@@ -280,8 +257,9 @@ def CompRep (σ : Schema) : RComponent → Component → Prop
   | .property j, .property s => Rep σ j s
   | .qualifiedMin j n js, .qualifiedMin s n' ss => Rep σ j s ∧ n = n' ∧ ListRep σ js ss
   | .qualifiedMax j n js, .qualifiedMax s n' ss => Rep σ j s ∧ n = n' ∧ ListRep σ js ss
-  | .closed a, .closed a' => a = a'
-  | .hasValue t, .hasValue t' => t = t'
+  | .someValue j, .someValue s => Rep σ j s
+  | .memberShape j, .memberShape s => Rep σ j s
+  | .reifierShape j b, .reifierShape s b' => Rep σ j s ∧ b = b'
   | _, _ => False
 def ListRep (σ : Schema) : List Nat → List Shape → Prop
   | [], [] => True
@@ -304,14 +282,15 @@ namespace RComp
 
 -- @tg: implements:: [[openspec:shacl-core#Shape reference polarity]]
 /-- The references of a component with their polarities, one per occurrence: positive in
-`sh:node`, `sh:property`, `sh:and`, `sh:or`, the qualified shape of `sh:qualifiedMinCount` and
+`sh:node`, `sh:property`, `sh:and`, `sh:or`, `sh:someValue`, `sh:memberShape`, `sh:reifierShape`,
+the qualified shape of `sh:qualifiedMinCount` and
 the siblings of `sh:qualifiedMaxCount`; negative in `sh:not`, the qualified shape of
 `sh:qualifiedMaxCount` and the siblings of `sh:qualifiedMinCount`; mixed in `sh:xone`. -/
 def refs : RComponent → List (Nat × Polarity)
   | .not s => [(s, .neg)]
   | .and ss | .or ss => ss.map (·, .pos)
   | .xone ss => ss.map (·, .mixed)
-  | .node s | .property s => [(s, .pos)]
+  | .node s | .property s | .someValue s | .memberShape s | .reifierShape s _ => [(s, .pos)]
   | .qualifiedMin s _ sibs => (s, .pos) :: sibs.map (·, .neg)
   | .qualifiedMax s _ sibs => (s, .neg) :: sibs.map (·, .pos)
   | _ => []
@@ -357,16 +336,22 @@ variable (σ : Schema)
 -- @tg: implements:: [[openspec:shacl-core#Shape reference polarity]]
 /-- The reference edges of a schema, one per occurrence: from shape, to shape, polarity. -/
 def refs : List (Nat × Nat × Polarity) :=
-  (List.range σ.size).flatMap fun i => ((σ.get i).comps.flatMap RComp.refs).map fun (j, p) => (i, j, p)
+  (List.range σ.size).flatMap fun i =>
+    ((σ.get i).comps.flatMap RComp.refs ++ (σ.get i).conditions.map (·, Polarity.neg)).map
+      fun (j, p) => (i, j, p)
 
 theorem mem_refs {i j : Nat} {p : Polarity} :
-    (i, j, p) ∈ σ.refs ↔ ∃ c ∈ (σ.get i).comps, (j, p) ∈ c.refs := by
-  simp only [refs, List.mem_flatMap, List.mem_range, List.mem_map, Prod.mk.injEq]
+    (i, j, p) ∈ σ.refs ↔
+      (∃ c ∈ (σ.get i).comps, (j, p) ∈ c.refs) ∨ (j ∈ (σ.get i).conditions ∧ p = .neg) := by
+  simp only [refs, List.mem_flatMap, List.mem_range, List.mem_map, List.mem_append, Prod.mk.injEq]
   constructor
   · rintro ⟨i', -, ⟨j', p'⟩, hm, rfl, rfl, rfl⟩
-    exact hm
-  · rintro ⟨c, hc, hr⟩
-    exact ⟨i, σ.lt_of_mem_comps hc, (j, p), ⟨c, hc, hr⟩, rfl, rfl, rfl⟩
+    rcases hm with ⟨c, hc, hr⟩ | ⟨k, hk, e⟩
+    · exact .inl ⟨c, hc, hr⟩
+    · cases e; exact .inr ⟨hk, rfl⟩
+  · rintro (⟨c, hc, hr⟩ | ⟨hj, rfl⟩)
+    · exact ⟨i, σ.lt_of_mem_comps hc, (j, p), .inl ⟨c, hc, hr⟩, rfl, rfl, rfl⟩
+    · exact ⟨i, σ.lt_of_mem_conditions hj, (j, .neg), .inr ⟨j, hj, rfl⟩, rfl, rfl, rfl⟩
 
 /-- An edge read positively (positive or mixed). -/
 def PosEdge (i j : Nat) : Prop := (i, j, .pos) ∈ σ.refs ∨ (i, j, .mixed) ∈ σ.refs

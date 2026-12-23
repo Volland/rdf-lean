@@ -36,40 +36,7 @@ theorem oneB_iff (pB nB : Term → Nat → Bool) : ∀ (js : List Nat) (v : Term
 theorem compResultsR_nil (k : Ctx) (pB nB : Term → Nat → Bool) : ∀ (c : RComponent) (x : Term),
     compResultsR X k pB nB c x = [] ↔
       CompHoldsR G (fun v j => pB v j = true) (fun v j => nB v j = true) k.path c x
-  | .test t, x => by
-    rw [compResultsR, CompHoldsR]; exact filter_vals X fun v => by simp
-  | .class_ c, x => by
-    rw [compResultsR, CompHoldsR]; exact filter_vals X fun v => by simp [instB_iff]
-  | .minCount n, x => by
-    rw [compResultsR, CompHoldsR, if_nil, Nat.not_lt,
-      count_ge (vals_nodup X _ _) (fun y => mem_vals X)]
-  | .maxCount n, x => by
-    rw [compResultsR, CompHoldsR, if_nil, Nat.not_lt,
-      count_le (vals_nodup X _ _) (fun y => mem_vals X)]
-  | .uniqueLang, x => by
-    rw [compResultsR, CompHoldsR, List.map_eq_nil_iff, dupLangs_nil]
-    exact ⟨fun h y z hy hz => h y ((mem_vals X).2 hy) z ((mem_vals X).2 hz),
-      fun h y hy z hz => h y z ((mem_vals X).1 hy) ((mem_vals X).1 hz)⟩
-  | .equals p, x => by
-    simp only [compResultsR, CompHoldsR, List.map_eq_nil_iff, List.append_eq_nil_iff,
-      List.filter_eq_nil_iff, Bool.not_eq_true, Bool.not_eq_false', List.contains_iff_mem, mem_pred]
-    constructor
-    · rintro ⟨h1, h2⟩ v
-      exact ⟨fun hv => h1 v ((mem_vals X).2 hv), fun hv => (mem_vals X).1 (h2 v hv)⟩
-    · intro h
-      exact ⟨fun v hv => (h v).1 ((mem_vals X).1 hv), fun v hv => (mem_vals X).2 ((h v).2 hv)⟩
-  | .disjoint p, x => by
-    rw [compResultsR, CompHoldsR]; exact filter_vals X fun v => by simp
-  | .lessThan p, x => by
-    simp only [compResultsR, CompHoldsR, List.map_eq_nil_iff, List.flatMap_eq_nil_iff,
-      List.filter_eq_nil_iff, Bool.not_eq_true, Bool.not_eq_false', mem_pred]
-    exact ⟨fun h v w hv hw => h v ((mem_vals X).2 hv) w hw,
-      fun h v hv w hw => h v w ((mem_vals X).1 hv) hw⟩
-  | .lessThanOrEquals p, x => by
-    simp only [compResultsR, CompHoldsR, List.map_eq_nil_iff, List.flatMap_eq_nil_iff,
-      List.filter_eq_nil_iff, Bool.not_eq_true, Bool.not_eq_false', mem_pred]
-    exact ⟨fun h v w hv hw => h v ((mem_vals X).2 hv) w hw,
-      fun h v hv w hw => h v w ((mem_vals X).1 hv) hw⟩
+  | .loc c, x => by rw [compResultsR, CompHoldsR]; exact localResults_nil X k c x
   | .not j, x => by
     rw [compResultsR, CompHoldsR]; exact filter_vals X fun v => by simp
   | .and js, x => by
@@ -91,37 +58,23 @@ theorem compResultsR_nil (k : Ctx) (pB nB : Term → Nat → Bool) : ∀ (c : RC
     rw [compResultsR, CompHoldsR, if_nil, Nat.not_lt]
     refine count_le ((vals_nodup X _ _).sublist List.filter_sublist) (fun y => ?_) n
     simp [List.mem_filter, mem_vals X, List.all_eq_true]
-  | .closed allowed, x => by
-    have hc : ∀ v, ((X.bySubj.get.getD v []).filter fun t => !allowedB allowed t.p) =
-        G.toList.filter fun t => t.s == v && !allowedB allowed t.p := fun v => by
-      rw [X.bySubj_eq, List.filter_filter]
-      congr 1; funext t; exact Bool.and_comm _ _
-    simp only [compResultsR, hc, CompHoldsR, List.flatMap_eq_nil_iff, List.map_eq_nil_iff,
-      List.filter_eq_nil_iff, Graph.mem_toList, Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true',
-      not_and, Bool.not_eq_false]
-    constructor
-    · intro h v hv p o ht
-      have := h v ((mem_vals X).2 hv) ⟨v, p, o⟩ ht rfl
-      exact allowedB_iff.1 (by simpa using this)
-    · intro h v hv t ht hs
-      obtain ⟨s', p, o⟩ := t
-      simp only at hs; subst hs
-      have := allowedB_iff.2 (h _ ((mem_vals X).1 hv) p o ht)
-      simpa using this
-  | .hasValue t, x => by
+  | .someValue j, x => by
+    rw [compResultsR, CompHoldsR, unless_nil, List.any_eq_true]
+    exact exists_congr fun v => by rw [mem_vals X]
+  | .memberShape j, x => by
     rw [compResultsR, CompHoldsR]
-    by_cases h : (vals X k.path x).contains t = true
-    · simp only [h, ↓reduceIte]
-      exact iff_of_true trivial ((mem_vals X).1 (List.contains_iff_mem.1 h))
-    · have h' : (vals X k.path x).contains t = false := by simpa using h
-      simp only [h', Bool.false_eq_true, ↓reduceIte]
-      exact iff_of_false (by simp) fun hv => h (List.contains_iff_mem.2 ((mem_vals X).2 hv))
+    exact filter_vals X fun v => by
+      rw [Bool.not_eq_false', listX_any]
+      exact exists_congr fun ms => and_congr_right fun _ => by rw [List.all_eq_true]
+  | .reifierShape j required, x => by
+    rw [compResultsR, CompHoldsR, List.map_eq_nil_iff, reifierVals_nil]
 
 /-- A component's results name the shape, the component and the focus node. -/
 theorem compResultsR_own {k : Ctx} {pB nB : Term → Nat → Bool} {c : RComponent} {x : Term}
     {r : Result} (h : r ∈ compResultsR X k pB nB c x) :
     r.source = k.id ∧ r.component = c.iri ∧ r.focus = x := by
   cases c <;> simp only [compResultsR] at h
+  case loc c => exact localResults_own X h
   all_goals first
     | (obtain ⟨_, _, rfl⟩ := List.mem_map.1 h; exact ⟨rfl, rfl, rfl⟩)
     | (obtain ⟨_, _, h⟩ := List.mem_flatMap.1 h
@@ -147,8 +100,8 @@ theorem violB_iff (σ : Schema) (B W : Term → Nat → Bool) (x : Term) (i : Na
     rw [show (σ.get i).ctx.path = (σ.get i).path from rfl] at this
     rw [← this]
     simp
-  simp only [violB, violOp, Bool.and_eq_true, List.any_eq_true, hc]
-  simp
+  simp only [violB, violOp, Bool.and_eq_true, List.any_eq_true, List.all_eq_true, hc]
+  simp [and_assoc]
 
 end Comp
 
@@ -242,11 +195,12 @@ section Local
 
 variable (G : Graph) (σ : Schema) (U : List (Term × Nat))
 
-/-- `U` holds every pair the violation of a pair of `U` reads: each value node of the pair's
-focus node with each shape a component refers to. -/
+/-- `U` holds every pair the violation of a pair of `U` reads: each shape a component refers
+to, at each node the component reads it at. -/
 def Closed : Prop :=
-  ∀ x i, (x, i) ∈ U → ∀ c ∈ (σ.get i).comps, ∀ v, VN G (σ.get i).path x v →
-    ∀ j p, (j, p) ∈ c.refs → (v, j) ∈ U
+  (∀ x i, (x, i) ∈ U → ∀ c ∈ (σ.get i).comps, ∀ v, ReadsAt G (σ.get i).path c x v →
+    ∀ j p, (j, p) ∈ c.refs → (v, j) ∈ U) ∧
+  ∀ x i, (x, i) ∈ U → ∀ j ∈ (σ.get i).conditions, (x, j) ∈ U
 
 /-- The operator restricted to `U`. -/
 def onU (Φ : Assign → Assign) : Assign → Assign := fun A x i => (x, i) ∈ U ∧ Φ A x i
@@ -299,11 +253,13 @@ theorem violOp_local (hU : Closed G σ U) {V W V' W' : Assign}
     (RComp.mem_negRefs.1 h).elim (fun h => ⟨_, h⟩) (fun h => ⟨_, h⟩)
   constructor
   · exact violOp_le_on
-      (fun c hc v hv j hj h => let ⟨p, hp⟩ := pos hj; (hV v j (hU x i hx c hc v hv j p hp)).1 h)
-      (fun c hc v hv j hj h => let ⟨p, hp⟩ := neg hj; (hW v j (hU x i hx c hc v hv j p hp)).2 h)
+      (fun c hc v hv j hj h => let ⟨p, hp⟩ := pos hj; (hV v j (hU.1 x i hx c hc v hv j p hp)).1 h)
+      (fun c hc v hv j hj h => let ⟨p, hp⟩ := neg hj; (hW v j (hU.1 x i hx c hc v hv j p hp)).2 h)
+      (fun j hj h => (hW x j (hU.2 x i hx j hj)).2 h)
   · exact violOp_le_on
-      (fun c hc v hv j hj h => let ⟨p, hp⟩ := pos hj; (hV v j (hU x i hx c hc v hv j p hp)).2 h)
-      (fun c hc v hv j hj h => let ⟨p, hp⟩ := neg hj; (hW v j (hU x i hx c hc v hv j p hp)).1 h)
+      (fun c hc v hv j hj h => let ⟨p, hp⟩ := pos hj; (hV v j (hU.1 x i hx c hc v hv j p hp)).2 h)
+      (fun c hc v hv j hj h => let ⟨p, hp⟩ := neg hj; (hW v j (hU.1 x i hx c hc v hv j p hp)).1 h)
+      (fun j hj h => (hW x j (hU.2 x i hx j hj)).1 h)
 
 theorem stable_local (hU : Closed G σ U) {W W' : Assign}
     (hW : ∀ x i, (x, i) ∈ U → (W x i ↔ W' x i)) {x : Term} {i : Nat} (hx : (x, i) ∈ U) :
@@ -444,30 +400,97 @@ theorem closureL_spec {α : Type} [BEq α] [LawfulBEq α] [Hashable α] [Decidab
 
 variable {G : Graph} (X : GIdx G) (σ : Schema)
 
-theorem lt_bound {i j : Nat} {p : Polarity} {c : RComponent} (hc : c ∈ (σ.get i).comps)
-    (hj : (j, p) ∈ c.refs) : j < σ.bound := by
-  have hr : (i, j, p) ∈ σ.refs := σ.mem_refs.2 ⟨c, hc, hj⟩
-  have key : ∀ (l : List Nat), j ∈ l → j ≤ l.foldr max 0 := by
-    intro l hm
-    induction l with
-    | nil => exact absurd hm List.not_mem_nil
-    | cons k l ih =>
-      rw [List.foldr_cons]
-      rcases List.mem_cons.1 hm with rfl | hm
-      · exact Nat.le_max_left _ _
-      · exact Nat.le_trans (ih hm) (Nat.le_max_right _ _)
-  have := key (σ.refs.map (·.2.1)) (List.mem_map.2 ⟨(i, j, p), hr, rfl⟩)
+private theorem le_max_of_mem {l : List Nat} {j : Nat} (h : j ∈ l) : j ≤ l.foldr max 0 := by
+  induction l with
+  | nil => exact absurd h List.not_mem_nil
+  | cons k l ih =>
+    rw [List.foldr_cons]
+    rcases List.mem_cons.1 h with rfl | h
+    · exact Nat.le_max_left _ _
+    · exact Nat.le_trans (ih h) (Nat.le_max_right _ _)
+
+private theorem lt_bound_of_edge {i j : Nat} {p : Polarity} (hr : (i, j, p) ∈ σ.refs) :
+    j < σ.bound := by
+  have := le_max_of_mem (List.mem_append_left (σ.shapes.toList.flatMap (·.wheres))
+    (List.mem_map.2 ⟨(i, j, p), hr, rfl⟩ : j ∈ σ.refs.map (·.2.1)))
   unfold Schema.bound; omega
+
+theorem lt_bound {i j : Nat} {p : Polarity} {c : RComponent} (hc : c ∈ (σ.get i).comps)
+    (hj : (j, p) ∈ c.refs) : j < σ.bound :=
+  lt_bound_of_edge σ (σ.mem_refs.2 (.inl ⟨c, hc, hj⟩))
+
+theorem lt_bound_of_condition {i j : Nat} (h : j ∈ (σ.get i).conditions) : j < σ.bound :=
+  lt_bound_of_edge σ (σ.mem_refs.2 (.inr ⟨h, rfl⟩))
+
+theorem lt_bound_of_where {i w : Nat} (h : w ∈ (σ.get i).wheres) : w < σ.bound := by
+  have hi : i < σ.shapes.size := by
+    apply Classical.byContradiction
+    intro hn
+    rw [Schema.get_of_ge σ (Nat.le_of_not_lt hn)] at h
+    exact absurd h List.not_mem_nil
+  have hm : σ.get i ∈ σ.shapes.toList := by
+    simp only [Schema.get, Array.getD, hi, ↓reduceDIte]
+    exact Array.getElem_mem_toList hi
+  have := le_max_of_mem (List.mem_append_right (σ.refs.map (·.2.1))
+    (List.mem_flatMap.2 ⟨_, hm, h⟩ : w ∈ σ.shapes.toList.flatMap (·.wheres)))
+  unfold Schema.bound; omega
+
+theorem mem_readNodes {path : Option Path} {c : RComponent} {x v : Term} :
+    v ∈ readNodes X path c x ↔ ReadsAt G path c x v := by
+  have members : ∀ w, v ∈ (listX X w).getD [] ↔ ∃ ms, ListOf G w ms ∧ v ∈ ms := by
+    intro w
+    cases e : listX X w with
+    | none =>
+      refine iff_of_false List.not_mem_nil fun ⟨ms, h, _⟩ => ?_
+      rw [(listX_iff X).2 h] at e; cases e
+    | some ms =>
+      exact ⟨fun hv => ⟨ms, (listX_iff X).1 e, hv⟩, fun ⟨ms', h, hv⟩ =>
+        ((listX_iff X).1 e).det h ▸ hv⟩
+  cases c <;> simp only [readNodes, ReadsAt, mem_vals, List.mem_flatMap, members, mem_reifiersX]
+
+/-- A component reads shapes at its focus node, at terms of the data graph or at constants of
+its path. -/
+theorem ReadsAt.ends {path : Option Path} {c : RComponent} {x v : Term}
+    (h : ReadsAt G path c x v) : x = v ∨ v ∈ graphTerms G ∨ v ∈ (path.map Path.constants).getD [] := by
+  have value : ∀ w, VN G path x w →
+      x = w ∨ w ∈ graphTerms G ∨ w ∈ (path.map Path.constants).getD [] := by
+    intro w hw
+    cases path with
+    | none => exact .inl (Eq.symm hw)
+    | some p =>
+      have plain : ValueNode G p x w → x = w ∨ w ∈ graphTerms G ∨ w ∈ p.constants :=
+        fun h => h.ends.imp id fun h => .inl h.2
+      cases p with
+      | extended q e d =>
+        rcases hw with hw | hw | ⟨-, -, hw⟩
+        · exact .inr (.inl (List.mem_flatMap.2 ⟨_, Graph.mem_toList.2 hw,
+            List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)⟩))
+        · exact .inr (.inr (List.mem_append_left _ (Option.mem_toList.2 hw)))
+        · exact .inr (.inr (List.mem_append_right _ (Option.mem_toList.2 hw)))
+      | _ => exact plain hw
+  cases c with
+  | memberShape j =>
+    obtain ⟨w, -, ms, hl, hm⟩ := h
+    exact .inr (.inl (hl.mem_terms _ hm))
+  | reifierShape j required =>
+    obtain ⟨w, -, p, -, hr⟩ := h
+    exact .inr (.inl (List.mem_flatMap.2 ⟨_, Graph.mem_toList.2 hr, List.mem_cons_self⟩))
+  | _ => exact value v h
 
 theorem mem_depsX {x v : Term} {i j : Nat} :
     (v, j) ∈ depsX X σ (x, i) ↔
-      ∃ c ∈ (σ.get i).comps, VN G (σ.get i).path x v ∧ ∃ p, (j, p) ∈ c.refs := by
-  simp only [depsX, List.mem_flatMap, List.mem_map, Prod.mk.injEq, mem_vals]
-  constructor
-  · rintro ⟨c, hc, w, hw, k, ⟨⟨k', p⟩, hk, rfl⟩, rfl, rfl⟩
-    exact ⟨c, hc, hw, p, hk⟩
-  · rintro ⟨c, hc, hv, p, hp⟩
-    exact ⟨c, hc, v, hv, j, ⟨(j, p), hp, rfl⟩, rfl, rfl⟩
+      (∃ c ∈ (σ.get i).comps, ReadsAt G (σ.get i).path c x v ∧ ∃ p, (j, p) ∈ c.refs) ∨
+        (v = x ∧ j ∈ (σ.get i).conditions) := by
+  simp only [depsX, List.mem_append, List.mem_flatMap, List.mem_map, Prod.mk.injEq, mem_readNodes]
+  refine or_congr ?_ ?_
+  · constructor
+    · rintro ⟨c, hc, w, hw, k, ⟨⟨k', p⟩, hk, rfl⟩, rfl, rfl⟩
+      exact ⟨c, hc, hw, p, hk⟩
+    · rintro ⟨c, hc, hv, p, hp⟩
+      exact ⟨c, hc, v, hv, j, ⟨(j, p), hp, rfl⟩, rfl, rfl⟩
+  · constructor
+    · rintro ⟨k, hk, rfl, rfl⟩; exact ⟨rfl, hk⟩
+    · rintro ⟨rfl, hj⟩; exact ⟨j, hj, rfl, rfl⟩
 
 /-- The pairs the computation may reach from `seeds`. -/
 def domPairs (seeds : List (Term × Nat)) : List (Term × Nat) :=
@@ -494,21 +517,27 @@ theorem length_domPairs (seeds : List (Term × Nat)) :
 theorem mem_domainX_of_graph {x : Term} (h : x ∈ graphTerms G) : x ∈ domainX X σ := by
   unfold domainX
   rw [X.terms_eq]
-  exact List.mem_append.2 (.inl (mem_uniq.2 h))
+  exact List.mem_append_left _ (List.mem_append_left _ (mem_uniq.2 h))
+
+theorem mem_domainX_of_constant {x : Term} {i : Nat} (hi : i < σ.size)
+    (h : x ∈ ((σ.get i).path.map Path.constants).getD []) : x ∈ domainX X σ := by
+  unfold domainX
+  refine List.mem_append.2 (.inr (List.mem_flatMap.2 ⟨σ.get i, ?_, h⟩))
+  have hi' : i < σ.shapes.size := hi
+  simp only [Schema.get, Array.getD, hi', ↓reduceDIte]
+  exact Array.getElem_mem_toList hi'
 
 theorem domPairs_closed (seeds : List (Term × Nat)) :
     ∀ a ∈ domPairs X σ seeds, ∀ b ∈ depsX X σ a, b ∈ domPairs X σ seeds := by
   rintro ⟨x, i⟩ ha ⟨v, j⟩ hb
-  obtain ⟨c, hc, hv, p, hp⟩ := (mem_depsX X σ).1 hb
   obtain ⟨hx, -⟩ := (mem_domPairs X σ).1 ha
+  rcases (mem_depsX X σ).1 hb with ⟨c, hc, hv, p, hp⟩ | ⟨rfl, hj⟩
+  case inr => exact (mem_domPairs X σ).2 ⟨hx, lt_bound_of_condition σ hj⟩
   refine (mem_domPairs X σ).2 ⟨?_, lt_bound σ hc hp⟩
-  cases hpath : (σ.get i).path with
-  | none => rw [hpath] at hv; subst hv; exact hx
-  | some q =>
-    rw [hpath] at hv
-    rcases hv.ends with rfl | ⟨-, hv⟩
-    · exact hx
-    · exact .inr (mem_domainX_of_graph X σ hv)
+  rcases hv.ends with rfl | hv | hv
+  · exact hx
+  · exact .inr (mem_domainX_of_graph X σ hv)
+  · exact .inr (mem_domainX_of_constant X σ (Schema.lt_of_mem_comps σ hc) hv)
 
 /-- The pairs the computation covers hold the seeds and are closed. -/
 theorem universeX_spec {seeds : List (Term × Nat)} (hs : ∀ p ∈ seeds, p.2 < σ.bound) :
@@ -524,8 +553,9 @@ theorem universeX_spec {seeds : List (Term × Nat)} (hs : ∀ p ∈ seeds, p.2 <
     (by rw [addNewF_eq]; exact nodup_addNew List.nodup_nil) h0
     (by rw [length_domPairs]; omega)
   refine ⟨fun p hp => h1 p (by rw [addNewF_eq]; exact mem_addNew.2 (.inr hp)), ?_⟩
-  intro x i hx c hc v hv j p hp
-  exact h2 (x, i) hx (v, j) ((mem_depsX X σ).2 ⟨c, hc, hv, p, hp⟩)
+  refine ⟨fun x i hx c hc v hv j p hp => ?_, fun x i hx j hj => ?_⟩
+  · exact h2 (x, i) hx (v, j) ((mem_depsX X σ).2 (.inl ⟨c, hc, hv, p, hp⟩))
+  · exact h2 (x, i) hx (x, j) ((mem_depsX X σ).2 (.inr ⟨rfl, hj⟩))
 
 end Closure
 
@@ -546,7 +576,7 @@ theorem typingOf_undetermined {c p : BSet} {x : Term} {i : Nat} :
 theorem not_possible_of_ge {σ : Schema} {x : Term} {i : Nat} (h : σ.size ≤ i) :
     ¬ possible G σ x i := by
   intro hp
-  obtain ⟨-, c, hc, -⟩ := lfp_fold (violOp_monotone _) hp
+  obtain ⟨-, -, c, hc, -⟩ := lfp_fold (violOp_monotone _) hp
   rw [Schema.comps_of_ge σ h] at hc
   exact absurd hc List.not_mem_nil
 
@@ -598,105 +628,253 @@ theorem resultsR_sound (X : GIdx G) (σ : Schema) {U : List (Term × Nat)} (hU :
       r ∈ resultsR X σ cB pB n anc v j → ViolationR G σ r
   | 0, _, _, _, _, _, h => absurd h List.not_mem_nil
   | n + 1, anc, v, j, hv, hcv, h => by
-    have own : ∀ c ∈ (σ.get j).comps,
-        r ∈ compResultsR X (σ.get j).ctx (fun w l => !cB w l) (fun w l => !pB w l) c v →
+    have own : ∀ c ∈ (σ.get j).comps, ∀ s,
+        r ∈ compResultsR X ((σ.get j).ctx.setting s) (fun w l => !cB w l) (fun w l => !pB w l) c v →
           ViolationR G σ r := by
-      intro c hcc hr
+      intro c hcc s hr
       obtain ⟨hs, hcomp, hf⟩ := compResultsR_own X hr
+      rw [Ctx.setting_id] at hs
       refine ⟨j, Schema.lt_of_mem_comps σ hcc, hs.symm, c, hcc, hcomp.symm, ?_, fun hh => ?_⟩
       · rw [hf, typing_violates]; exact ((hc v j).1 hcv).2
       · rw [hf] at hh
-        have hnil := (compResultsR_nil X (σ.get j).ctx (fun w l => !cB w l) (fun w l => !pB w l) c v).2
-          (CompHoldsR.mono_on (fun w hw l hl hn => ?_) (fun w hw l hl hn => ?_) hh)
+        have e : ((σ.get j).ctx.setting s).path = (σ.get j).path := Ctx.setting_path _ s
+        have hnil := (compResultsR_nil X ((σ.get j).ctx.setting s) (fun w l => !cB w l)
+          (fun w l => !pB w l) c v).2
+          (CompHoldsR.mono_on (fun w hw l hl hn => ?_) (fun w hw l hl hn => ?_) (e.symm ▸ hh))
         · rw [hnil] at hr; exact absurd hr List.not_mem_nil
         · obtain ⟨q, hq⟩ : ∃ q, (l, q) ∈ c.refs :=
             (RComp.mem_posRefs.1 hl).elim (fun h => ⟨_, h⟩) (fun h => ⟨_, h⟩)
-          have hwl := hU v j hv c hcc w hw l q hq
+          have hwl := hU.1 v j hv c hcc w (e ▸ hw) l q hq
           cases e : cB w l
           · rfl
           · exact absurd ((hc w l).1 e).2 hn
         · obtain ⟨q, hq⟩ : ∃ q, (l, q) ∈ c.refs :=
             (RComp.mem_negRefs.1 hl).elim (fun h => ⟨_, h⟩) (fun h => ⟨_, h⟩)
-          have hwl := hU v j hv c hcc w hw l q hq
+          have hwl := hU.1 v j hv c hcc w (e ▸ hw) l q hq
           intro hpos
           have : pB w l = true := (hp w l).2 ⟨hwl, hpos⟩
           simp [this] at hn
     simp only [resultsR] at h
     split at h
     · exact absurd h List.not_mem_nil
-    · obtain ⟨c, hcc, hr⟩ := List.mem_flatMap.1 h
+    · obtain ⟨⟨c, s⟩, hm, hr⟩ := List.mem_flatMap.1 h
+      have hcc := mem_withSettings hm
       cases c with
       | property l =>
         obtain ⟨w, hw, hr⟩ := List.mem_flatMap.1 hr
         rw [List.mem_filter, Bool.and_eq_true] at hw
         have hwl : (w, l) ∈ U :=
-          hU v j hv _ hcc w ((mem_vals X).1 hw.1) l .pos (by simp [RComp.refs])
+          hU.1 v j hv _ hcc w ((mem_vals X).1 hw.1) l .pos (by simp [RComp.refs])
         exact resultsR_sound X σ hU hc hp n _ w l hwl hw.2.1 hr
-      | _ => exact own _ hcc hr
+      | _ => exact own _ hcc _ hr
+
+/-! ### Selected focus nodes -/
+
+variable (σ : Schema)
+
+theorem mem_selectingX {x : Term} {w : Nat} :
+    (x, w) ∈ selectingX σ (G := G) ↔
+      ∃ i < σ.size, w ∈ (σ.get i).wheres ∧ x ∈ nodeTerms G := by
+  simp only [selectingX, List.mem_flatMap, List.mem_range, List.mem_map, Prod.mk.injEq, uniqF_eq,
+    mem_uniq]
+  constructor
+  · rintro ⟨i, hi, k, hk, y, hy, rfl, rfl⟩; exact ⟨i, hi, hk, hy⟩
+  · rintro ⟨i, hi, hw, hx⟩; exact ⟨i, hi, w, hw, x, hx, rfl, rfl⟩
+
+theorem mem_selectableX {x : Term} {i : Nat} :
+    (x, i) ∈ selectableX σ (G := G) ↔
+      i < σ.size ∧ (σ.get i).wheres ≠ [] ∧ x ∈ nodeTerms G := by
+  simp only [selectableX, List.mem_flatMap, List.mem_range]
+  have inner : ∀ j, (x, i) ∈ (if (σ.get j).wheres.isEmpty then []
+      else (uniqF (nodeTerms G)).map (·, j)) ↔ j = i ∧ (σ.get j).wheres ≠ [] ∧ x ∈ nodeTerms G := by
+    intro j
+    cases h : (σ.get j).wheres with
+    | nil => simp
+    | cons w ws =>
+      simp only [List.isEmpty_cons, Bool.false_eq_true, ↓reduceIte, List.mem_map, Prod.mk.injEq,
+        uniqF_eq, mem_uniq, ne_eq, reduceCtorEq, not_false_eq_true, true_and]
+      constructor
+      · rintro ⟨y, hy, rfl, rfl⟩; exact ⟨rfl, hy⟩
+      · rintro ⟨rfl, hx⟩; exact ⟨x, hx, rfl, rfl⟩
+  simp only [inner]
+  constructor
+  · rintro ⟨j, hj, rfl, h⟩; exact ⟨hj, h⟩
+  · rintro ⟨hi, h⟩; exact ⟨i, hi, rfl, h⟩
+
+theorem seedsX_bound (X : GIdx G) (σ : Schema) : ∀ p ∈ seedsX X σ, p.2 < σ.bound := by
+  rintro ⟨x, i⟩ hp
+  have size : i < σ.size → i < σ.bound := fun h => by unfold Schema.bound; omega
+  simp only [seedsX, List.mem_append] at hp
+  rcases hp with (hp | hp) | hp
+  · exact size ((mem_fociX X σ).1 hp).1
+  · exact size ((mem_selectableX σ).1 hp).1
+  · obtain ⟨j, -, hw, -⟩ := (mem_selectingX σ).1 hp
+    exact lt_bound_of_where σ hw
+
+/-- What the computed violations say about the pairs of the report. -/
+structure Computed (G : Graph) (σ : Schema) (X : GIdx G) (U : List (Term × Nat)) (c p : BSet) :
+    Prop where
+  seeds : ∀ q ∈ seedsX X σ, q ∈ U
+  closed : Closed G σ U
+  certain : ∀ x i, c.mem x i = true ↔ (x, i) ∈ U ∧ certain G σ x i
+  possible : ∀ x i, p.mem x i = true ↔ (x, i) ∈ U ∧ possible G σ x i
+
+theorem computed (X : GIdx G) (σ : Schema) :
+    let U := universeX X σ (seedsX X σ)
+    Computed G σ X U (certainB X σ U) (stableB X σ U (certainB X σ U)) := by
+  intro U
+  obtain ⟨hseed, hU⟩ := universeX_spec X σ (seedsX_bound X σ)
+  exact ⟨hseed, hU, (certainB_spec X σ hU).2, possibleB_spec X σ hU⟩
+
+variable {σ} {X : GIdx G} {U : List (Term × Nat)} {c p : BSet}
+
+namespace Computed
+
+theorem certain_false (h : Computed G σ X U c p) {x : Term} {i : Nat} (hx : (x, i) ∈ U) :
+    c.mem x i = false ↔ Typing G σ x i ≠ .violates := by
+  rw [← Bool.not_eq_true, Ne, typing_violates, h.certain]
+  simp [hx]
+
+theorem possible_false (h : Computed G σ X U c p) {x : Term} {i : Nat} (hx : (x, i) ∈ U) :
+    p.mem x i = false ↔ Typing G σ x i = .conforms := by
+  rw [← Bool.not_eq_true, typing_conforms, h.possible]
+  simp only [hx, true_and]
+  exact ⟨fun hp => ⟨fun hc => hp (certain_le_possible hc), hp⟩, fun h => h.2⟩
+
+theorem selecting_mem (h : Computed G σ X U c p) {x : Term} {i w : Nat} (hi : i < σ.size)
+    (hw : w ∈ (σ.get i).wheres) (hx : x ∈ nodeTerms G) : (x, w) ∈ U :=
+  h.seeds _ (by
+    simp only [seedsX, List.mem_append]
+    exact .inr ((mem_selectingX σ).2 ⟨i, hi, hw, hx⟩))
+
+/-- The focus pairs of the report are the pairs that may be focus pairs. -/
+theorem mem_candidates (h : Computed G σ X U c p) {x : Term} {i : Nat} :
+    (x, i) ∈ candidatesX X σ c ↔ i < σ.size ∧ MayFocus G σ i x := by
+  have targeted : (Std.HashSet.ofList (fociX X σ)).contains (x, i) = true ↔
+      i < σ.size ∧ IsFocusR G (σ.get i) x := by
+    rw [Std.HashSet.contains_ofList, List.contains_iff_mem, mem_fociX]
+  simp only [candidatesX, List.mem_append, List.mem_filter, mem_fociX, mem_selectableX,
+    Bool.and_eq_true, Bool.not_eq_true', ← Bool.not_eq_true, targeted, List.any_eq_true, MayFocus]
+  constructor
+  · rintro (⟨hi, hf⟩ | ⟨⟨hi, -, hx⟩, -, w, hw, hc⟩)
+    · exact ⟨hi, .inl hf⟩
+    · exact ⟨hi, .inr ⟨hx, w, hw, (h.certain_false (h.selecting_mem hi hw hx)).1
+        (Bool.not_eq_true _ ▸ hc)⟩⟩
+  · rintro ⟨hi, hf | ⟨hx, w, hw, ht⟩⟩
+    · exact .inl ⟨hi, hf⟩
+    · by_cases hf : IsFocusR G (σ.get i) x
+      · exact .inl ⟨hi, hf⟩
+      · refine .inr ⟨⟨hi, List.ne_nil_of_mem hw, hx⟩, fun h' => hf h'.2, w, hw, ?_⟩
+        rw [Bool.not_eq_true]
+        exact (h.certain_false (h.selecting_mem hi hw hx)).2 ht
+
+/-- A pair of the report is certainly a focus pair exactly when a target or a certain
+selection says so. -/
+theorem sure (h : Computed G σ X U c p) {x : Term} {i : Nat} (hi : i < σ.size)
+    (hm : MayFocus G σ i x) :
+    ((Std.HashSet.ofList (fociX X σ)).contains (x, i) || selectedB σ p x i) = true ↔
+      Focus G σ i x := by
+  rw [Bool.or_eq_true, Std.HashSet.contains_ofList, List.contains_iff_mem, mem_fociX, selectedB,
+    List.any_eq_true]
+  simp only [hi, true_and, Bool.not_eq_true']
+  constructor
+  · rintro (hf | ⟨w, hw, hp⟩)
+    · exact .inl hf
+    · rcases hm with hf | ⟨hx, -⟩
+      · exact .inl hf
+      · exact .inr ⟨hx, w, hw, (h.possible_false (h.selecting_mem hi hw hx)).1 hp⟩
+  · rintro (hf | ⟨hx, w, hw, ht⟩)
+    · exact .inl hf
+    · exact .inr ⟨w, hw, (h.possible_false (h.selecting_mem hi hw hx)).2 ht⟩
+
+theorem mem_of_candidate (h : Computed G σ X U c p) {q : Term × Nat}
+    (hq : q ∈ candidatesX X σ c) : q ∈ U := by
+  refine h.seeds q ?_
+  simp only [seedsX, List.mem_append]
+  simp only [candidatesX, List.mem_append, List.mem_filter] at hq
+  rcases hq with hq | ⟨hq, -⟩
+  · exact .inl (.inl hq)
+  · exact .inl (.inr hq)
+
+end Computed
 
 -- @tg: implements:: [[openspec:shacl-core#Proven schema validator]]
 /-- The schema report conforms exactly when the data graph conforms to the schema. -/
 theorem validateSchema_conforms (G : Graph) (σ : Schema) :
     (validateSchema G σ).conforms = true ↔ SchemaConforms G σ := by
   let X := GIdx.build G
-  obtain ⟨hseed, hU⟩ := universeX_spec X σ (fociX_bound X σ)
-  show ((fociX X σ).all fun (x, i) =>
-      !(certainB X σ (universeX X σ (fociX X σ))).mem x i &&
-        !(stableB X σ (universeX X σ (fociX X σ)) (certainB X σ (universeX X σ (fociX X σ)))).mem x i)
-      = true ↔ _
+  have h := computed X σ
+  let U := universeX X σ (seedsX X σ)
+  let c := certainB X σ U
+  let p := stableB X σ U c
+  change ((candidatesX X σ c).all fun (x, i) => !c.mem x i && !p.mem x i) = true ↔ _
   rw [List.all_eq_true]
+  have both : ∀ x i, (x, i) ∈ U → ((!c.mem x i && !p.mem x i) = true ↔
+      Typing G σ x i = .conforms) := by
+    intro x i hx
+    rw [← typingOf_eq X σ h.closed hx, typingOf_conforms]
+    simp [c, p, U]
   constructor
-  · intro h i hi x hx
-    have hm := (mem_fociX X σ).2 ⟨hi, hx⟩
-    have := h _ hm
-    rw [← typingOf_eq X σ hU (hseed _ hm), typingOf_conforms]
-    simpa using this
-  · rintro h ⟨x, i⟩ hm
-    obtain ⟨hi, hx⟩ := (mem_fociX X σ).1 hm
-    have := h i hi x hx
-    rw [← typingOf_eq X σ hU (hseed _ hm), typingOf_conforms] at this
-    simp [this.1, this.2]
+  · intro hall i hi x hx
+    have hm := h.mem_candidates.2 ⟨hi, hx⟩
+    exact (both x i (h.mem_of_candidate hm)).1 (hall _ hm)
+  · rintro hall ⟨x, i⟩ hm
+    obtain ⟨hi, hx⟩ := h.mem_candidates.1 hm
+    exact (both x i (h.mem_of_candidate hm)).2 (hall i hi x hx)
 
 -- @tg: implements:: [[openspec:shacl-core#Proven schema validator]]
-/-- The undetermined focus nodes of the report are exactly those whose typing is
-undetermined. -/
+-- @tg: implements:: [[openspec:shacl12-conditional#Conditional validation theorems]]
+/-- The undetermined focus nodes of the report are exactly those that may be focus nodes, do
+not conform, and do not certainly violate a shape they are certainly a focus node of. Without
+selecting shapes these are the focus nodes whose typing is undetermined. -/
 theorem validateSchema_undetermined (G : Graph) (σ : Schema) (x : Term) (i : Nat) :
     (x, i) ∈ (validateSchema G σ).undetermined ↔
-      i < σ.size ∧ IsFocusR G (σ.get i) x ∧ Typing G σ x i = .undetermined := by
+      i < σ.size ∧ MayFocus G σ i x ∧ Typing G σ x i ≠ .conforms ∧
+        (Focus G σ i x → Typing G σ x i = .undetermined) := by
   let X := GIdx.build G
-  obtain ⟨hseed, hU⟩ := universeX_spec X σ (fociX_bound X σ)
-  show (x, i) ∈ (fociX X σ).filter (fun (x, i) =>
-      !(certainB X σ (universeX X σ (fociX X σ))).mem x i &&
-        (stableB X σ (universeX X σ (fociX X σ)) (certainB X σ (universeX X σ (fociX X σ)))).mem x i)
-      ↔ _
-  rw [List.mem_filter, mem_fociX]
-  constructor
-  · rintro ⟨⟨hi, hx⟩, h⟩
-    have hm := (mem_fociX X σ).2 ⟨hi, hx⟩
-    refine ⟨hi, hx, ?_⟩
-    rw [← typingOf_eq X σ hU (hseed _ hm), typingOf_undetermined]
-    simpa using h
-  · rintro ⟨hi, hx, h⟩
-    have hm := (mem_fociX X σ).2 ⟨hi, hx⟩
-    rw [← typingOf_eq X σ hU (hseed _ hm), typingOf_undetermined] at h
-    exact ⟨⟨hi, hx⟩, by simp [h.1, h.2]⟩
+  have h := computed X σ
+  let U := universeX X σ (seedsX X σ)
+  let c := certainB X σ U
+  let p := stableB X σ U c
+  change (x, i) ∈ (candidatesX X σ c).filter (fun (x, i) =>
+    (c.mem x i || p.mem x i) &&
+      !(((Std.HashSet.ofList (fociX X σ)).contains (x, i) || selectedB σ p x i) && c.mem x i)) ↔ _
+  rw [List.mem_filter, h.mem_candidates, and_assoc]
+  refine and_congr_right fun hi => and_congr_right fun hm => ?_
+  have hx : (x, i) ∈ U := h.mem_of_candidate (h.mem_candidates.2 ⟨hi, hm⟩)
+  have sure := h.sure hi hm
+  have hc : c.mem x i = true ↔ Typing G σ x i = .violates := by
+    rw [h.certain, typing_violates]; exact ⟨fun h => h.2, fun h => ⟨hx, h⟩⟩
+  have hp : p.mem x i = false ↔ Typing G σ x i = .conforms := h.possible_false hx
+  have hu : Typing G σ x i = .undetermined ↔ c.mem x i = false ∧ p.mem x i = true := by
+    rw [← typingOf_eq X σ h.closed hx]; exact typingOf_undetermined
+  have cp : c.mem x i = true → p.mem x i = true := fun hcm =>
+    (h.possible x i).2 ⟨hx, certain_le_possible ((h.certain x i).1 hcm).2⟩
+  rw [Ne, ← hp, hu, ← sure]
+  dsimp only
+  revert cp
+  generalize ((Std.HashSet.ofList (fociX X σ)).contains (x, i) || selectedB σ p x i) = s
+  cases c.mem x i <;> cases p.mem x i <;> cases s <;> simp
 
 -- @tg: implements:: [[openspec:shacl-core#Proven schema validator]]
 /-- Every result of the schema report is a violation under the typing. -/
 theorem validateSchema_sound (G : Graph) (σ : Schema) {r : Result}
     (h : r ∈ (validateSchema G σ).results) : ViolationR G σ r := by
   let X := GIdx.build G
-  obtain ⟨hseed, hU⟩ := universeX_spec X σ (fociX_bound X σ)
-  let U := universeX X σ (fociX X σ)
-  have hc := (certainB_spec X σ hU).2
-  have hp := possibleB_spec X σ hU
-  change r ∈ (fociX X σ).flatMap (fun (x, i) => if (certainB X σ U).mem x i then
-    resultsR X σ (certainB X σ U).mem (stableB X σ U (certainB X σ U)).mem (U.length + 1)
-      [(x, i)] x i else []) at h
+  have hC := computed X σ
+  let U := universeX X σ (seedsX X σ)
+  let c := certainB X σ U
+  let p := stableB X σ U c
+  change r ∈ (candidatesX X σ c).flatMap (fun (x, i) =>
+    if ((Std.HashSet.ofList (fociX X σ)).contains (x, i) || selectedB σ p x i) && c.mem x i then
+      resultsR X σ c.mem p.mem (U.length + 1) [(x, i)] x i else []) at h
   obtain ⟨⟨x, i⟩, hm, hr⟩ := List.mem_flatMap.1 h
   simp only at hr
   split at hr
-  · next hcx => exact resultsR_sound X σ hU hc hp _ _ x i (hseed _ hm) hcx hr
+  · next hcx =>
+    rw [Bool.and_eq_true] at hcx
+    exact resultsR_sound X σ hC.closed hC.certain hC.possible _ _ x i (hC.mem_of_candidate hm)
+      hcx.2 hr
   · exact absurd hr List.not_mem_nil
 
 end Report

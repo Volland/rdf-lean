@@ -23,6 +23,7 @@ scripts/examples.sh --update     # record new expected outputs after an intended
 | [`policy-guard/`](policy-guard/) | `leanrdf-policy` | a tool-call guard: a permit, a deny, a refusal when no rule applies, and a permit through a value class, with `leanrdf-decide` as finder |
 | [`mcp/`](mcp/) | `leanrdf-mcp` | an MCP session: the command lines as tools for agents, each result the command line's JSON verdict, and the protocol's errors |
 | [`write-gate/`](write-gate/) | `leanrdf-gate` | admission control for agent writes: an admitted write with provenance records, a shape violation, a forged derivation and an inconsistent write |
+| [`claim-provenance/`](claim-provenance/) | `leanrdf-gate`, `leanrdf-shacl` | claims admitted only with a source and an `xsd:dateTime`, and SHACL 1.2 reifier shapes over RDF 1.2 claims |
 
 The pet ontology of the book and the demo is in [`elpi/examples/`](../elpi/examples/). Lean examples that use the libraries directly are compiled with the tests: `elpi/BridgeTests/CustomRule.lean` (a rule of your own, end to end), `sparql/SparqlTests/Examples.lean`, `shacl/ShaclTests/Examples.lean` and `Tests/Guide/Core.lean`.
 

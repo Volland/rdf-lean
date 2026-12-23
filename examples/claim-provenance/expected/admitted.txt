@@ -1,0 +1,10 @@
+LeanRDF gate: 5 added (0 derived), 0 removed; post-state 5 triples, 2 shapes, policy default
+Shapes: the post-state conforms
+Consistency: unknown, no clash certificate was accepted and no model was required
+Verdict: ADMITTED. 5 records in transaction 1, by admit_conforms, admit_derived.
+{"eid":1,"o":"<http://example.org/alice>","p":"<http://example.org/about>","s":"<http://example.org/claim-1>","txAdded":1}
+{"eid":2,"o":"\"30\"^^<http://www.w3.org/2001/XMLSchema#integer>","p":"<http://example.org/age>","s":"<http://example.org/claim-1>","txAdded":1}
+{"eid":3,"o":"\"2026-12-23T10:00:00Z\"^^<http://www.w3.org/2001/XMLSchema#dateTime>","p":"<http://example.org/date>","s":"<http://example.org/claim-1>","txAdded":1}
+{"eid":4,"o":"<http://example.org/passport-scan>","p":"<http://example.org/source>","s":"<http://example.org/claim-1>","txAdded":1}
+{"eid":5,"o":"<http://example.org/Claim>","p":"<http://www.w3.org/1999/02/22-rdf-syntax-ns#type>","s":"<http://example.org/claim-1>","txAdded":1}
+# exit 0

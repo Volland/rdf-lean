@@ -374,9 +374,9 @@ The other suites' test libraries are built by the pack's own build, and SHACL Co
 
 ## Constraints outside the shapes graph are not seen
 
-The shapes reader reads one graph: it does not follow `owl:imports`, does not read SHACL 1.2 `sh:shape` targets in the data graph, and treats a referenced shape without triples as a shape without constraints.
+The shapes reader reads one graph: it does not follow `owl:imports`.
 
-So a shapes graph whose constraints live in an imported file validates without them. Merge the files first. `sh:shape` is planned in [[changes#add-shacl12-core]].
+So a shapes graph whose constraints live in an imported file validates without them. Merge the files first. SHACL 1.2 `sh:shape` targets in the data graph are read since [[changes#add-shacl12-core]].
 
 - source:: SHACL §3.1; SHACL 1.2 Core §3.1.3.7 (Working Draft, 17 December 2026)
 - impact:: scope
@@ -387,9 +387,20 @@ So a shapes graph whose constraints live in an imported file validates without t
 
 The SHACL 1.2 draft leaves `sh:Debug` and `sh:Trace` results out of `sh:conforms` by default; LeanRDF counts results of every severity.
 
-A shapes graph that relies on the 1.2 default is reported as not conforming here. Below `sh:not` and other negative references it is the reverse, and data can conform here that violates there, until [[changes#tighten-shacl-reader]] refuses such shapes.
+A shapes graph that relies on the 1.2 default is reported as not conforming here. Below `sh:not` and other negative references counting them would be the reverse of strict, so such shapes are refused.
 
 - source:: SHACL 1.2 Core §6.9.1.2 (Working Draft, 17 December 2026)
 - impact:: scope
 - deviates_from:: [[constraints#SHACL Core]]
 - explained_by:: [[decisions#Every severity counts against conformance]]
+
+## The gate's memory has no reifiers
+
+The write gate's memory is a set of statement records, and `rdf:reifies` is a reserved predicate there, so no write adds a reifier. A gate shape with `sh:reificationRequired true` admits no value on its path.
+
+A statement about a statement is a record about a record, which is not a triple of the memory. State provenance for the gate with claim nodes, as `examples/claim-provenance/` does; `leanrdf-shacl` validates reifiers in a graph.
+
+- source:: SHACL 1.2 Core §3.1 and §4 (reifier shapes, Working Draft, 17 December 2026)
+- impact:: scope
+- deviates_from:: [[constraints#SHACL 1.2 Core additions]]
+- explained_by:: [[decisions#A gate package above shacl, statements and check]]

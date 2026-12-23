@@ -34,7 +34,7 @@ The third can admit more: `sh:minCount 1` with a default holds for a node withou
 
 ### Settings belong to constraints
 
-A shape's components become records of a component, its severity and its messages, filled from the shape's own when the parameter triple has none. A deactivated constraint is left out while reading, before its parameter is checked for support, as a deactivated shape is. The semantics do not change.
+A shape keeps, beside its components and in their order, a setting for each: a severity and messages, filled from the shape's own when the parameter triple has none. The validators apply it when they build results, so `compResults` and the semantics see the components as before. A deactivated constraint is left out while reading, before its parameter is checked for support, as a deactivated shape is. The semantics do not change.
 
 A severity or message on a `sh:property` triple is refused: the results are those of the property shape, which have settings of their own, and the draft does not say which wins.
 

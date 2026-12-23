@@ -444,6 +444,7 @@ def vnX : Path → Term → List Term
   | .zeroOrMore p, x => closureF (fun y => vnX p y) (X.gtLen + 2) x
   | .oneOrMore p, x => (closureF (fun y => vnX p y) (X.gtLen + 2) x).flatMap fun y => vnX p y
   | .zeroOrOne p, x => x :: vnX p x
+  | .extended p _ _, x => ((X.bySubj.get.getD x []).filter fun t => t.p == .iri p).map (·.o)
 /-- `seqNodes` from the index. -/
 def seqNodesX : List Path → List Term → List Term
   | [], S => S
@@ -505,6 +506,12 @@ theorem vnX_eqv : ∀ (p : Path) (x : Term), Eqv (vnX X p x) (vn G p x)
   | .zeroOrOne p, x => by
     rw [vnX, vn]
     exact Eqv.cons x (vnX_eqv p x)
+  | .extended q _ _, x => by
+    rw [vnX, vn, X.bySubj_eq, List.filter_filter]
+    have : (fun t : Triple => t.p == .iri q && t.s == x) = (fun t => t.s == x && t.p == .iri q) :=
+      funext fun t => Bool.and_comm _ _
+    rw [this]
+    exact Eqv.refl _
 theorem seqNodesX_eq : ∀ (ps : List Path) (S : List Term), seqNodesX X ps S = seqNodes G ps S
   | [], S => by rw [seqNodesX, seqNodes]
   | p :: ps, S => by

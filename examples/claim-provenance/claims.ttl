@@ -1,0 +1,8 @@
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix ex: <http://example.org/> .
+
+# RDF 1.2: each age is a triple that a reifier describes.
+ex:alice ex:age 30 ~ ex:claim-1 {| ex:source ex:passport-scan ; ex:date "2026-12-23T10:00:00Z"^^xsd:dateTime |} .
+ex:bob ex:age 41 ~ ex:claim-2 {| ex:date "2026-12-23T10:00:00Z"^^xsd:dateTime |} .
+ex:carol ex:age 25 ~ ex:claim-3 {| ex:source ex:passport-scan ; ex:date "2026-12-23T10:00:00Z"^^xsd:dateTime ; ex:confidence 0.9 |} .
+ex:erin ex:age 19 .

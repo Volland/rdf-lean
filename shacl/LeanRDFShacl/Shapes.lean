@@ -28,15 +28,17 @@ inductive NodeKind
   | bnodeOrIri
   | bnodeOrLiteral
   | iriOrLiteral
+  | tripleTerm
   deriving BEq, Repr, Inhabited
 
 -- @tg: implements:: [[openspec:shacl-core#Triple terms in validation]]
-/-- Whether a term has the node kind; a triple term has none of them. -/
+/-- Whether a term has the node kind; a triple term has only `sh:TripleTerm` (SHACL 1.2). -/
 def NodeKind.holds : NodeKind → Term → Bool
   | .iri, .iri _ | .bnode, .bnode _ | .literal, .lit _ => true
   | .bnodeOrIri, .iri _ | .bnodeOrIri, .bnode _ => true
   | .bnodeOrLiteral, .bnode _ | .bnodeOrLiteral, .lit _ => true
   | .iriOrLiteral, .iri _ | .iriOrLiteral, .lit _ => true
+  | .tripleTerm, .triple _ _ _ => true
   | _, _ => false
 
 /-- The value range components (§4.3). -/
@@ -49,8 +51,8 @@ inductive Bound
 
 /-- Tests of one value node that look only at the term (§4.1, §4.3, §4.4, §4.8.3). -/
 inductive TermTest
-  | datatype (d : IRI)
-  | nodeKind (k : NodeKind)
+  | datatype (ds : List IRI)
+  | nodeKind (ks : List NodeKind)
   | range (b : Bound) (bound : Term)
   | minLength (n : Nat)
   | maxLength (n : Nat)
@@ -65,28 +67,61 @@ inductive Target
   | class_ (c : Term)
   | subjectsOf (p : IRI)
   | objectsOf (p : IRI)
+  /-- The nodes the data graph names the shape for, by `sh:shape` (SHACL 1.2 §2.1.3). -/
+  | explicit (shape : Term)
   deriving Repr, Inhabited
 
-mutual
-/-- A shape: its node (the `sh:sourceShape` of its results), path, targets, components,
-`sh:deactivated`, severity and messages. -/
-inductive Shape where
-  | mk (id : Term) (path : Option Path) (targets : List Target) (comps : List Component)
-      (deactivated : Bool) (severity : Term) (messages : List Term)
-/-- A SHACL Core constraint component with its parameters (§4). `qualifiedMin` and
-`qualifiedMax` carry the sibling shapes when `sh:qualifiedValueShapesDisjoint` is true; `closed`
-carries the allowed properties (the predicate paths of the property shapes and
+/-- A target the shapes graph states, not the `sh:shape` one every shape has. -/
+def Target.stated : Target → Bool
+  | .explicit _ => false
+  | _ => true
+
+/-- The constraint components that refer to no other shape, with their parameters (§4).
+`closed` carries the allowed properties (the predicate paths of the property shapes and
 `sh:ignoredProperties`). -/
-inductive Component where
+inductive LocalComp where
   | test (t : TermTest)
-  | class_ (c : Term)
+  | class_ (cs : List Term)
+  | rootClass (cs : List Term)
   | minCount (n : Nat)
   | maxCount (n : Nat)
   | uniqueLang
-  | equals (p : IRI)
-  | disjoint (p : IRI)
-  | lessThan (p : IRI)
-  | lessThanOrEquals (p : IRI)
+  | equals (p : Path)
+  | disjoint (p : Path)
+  | lessThan (p : Path)
+  | lessThanOrEquals (p : Path)
+  | subsetOf (p : Path)
+  | closed (allowed : List IRI)
+  | closedByTypes (byClass : List (Term × IRI)) (always : List IRI)
+  | hasValue (t : Term)
+  | minListLength (n : Nat)
+  | maxListLength (n : Nat)
+  | uniqueMembers (on : Bool)
+  | uniqueValuesFor (props : List IRI) (targets : List Target)
+  deriving Repr, Inhabited
+
+-- @tg: implements:: [[openspec:shacl12-core#Settings per constraint]]
+/-- The severity and messages of one constraint: those on the reifiers of its parameter
+triples, or else the shape's own. -/
+structure Setting where
+  severity : Term
+  messages : List Term
+  deriving Inhabited
+
+mutual
+/-- A shape: its node (the `sh:sourceShape` of its results), path, targets, components,
+`sh:deactivated`, severity and messages, and the settings of its components, in their order (a
+component without one has the shape's). Its `conditions` guard the components (`sh:condition`),
+and the nodes that conform to one of its `wheres` are focus nodes (`sh:targetWhere`). -/
+inductive Shape where
+  | mk (id : Term) (path : Option Path) (targets : List Target) (comps : List Component)
+      (deactivated : Bool) (severity : Term) (messages : List Term) (settings : List Setting)
+      (conditions : List Shape) (wheres : List Shape)
+/-- A SHACL Core constraint component with its parameters (§4): one that refers to no shape
+(`loc`), or one that does. `qualifiedMin` and `qualifiedMax` carry the sibling shapes when
+`sh:qualifiedValueShapesDisjoint` is true. -/
+inductive Component where
+  | loc (c : LocalComp)
   | not (s : Shape)
   | and (ss : List Shape)
   | or (ss : List Shape)
@@ -95,11 +130,12 @@ inductive Component where
   | property (s : Shape)
   | qualifiedMin (s : Shape) (n : Nat) (siblings : List Shape)
   | qualifiedMax (s : Shape) (n : Nat) (siblings : List Shape)
-  | closed (allowed : List IRI)
-  | hasValue (t : Term)
+  | someValue (s : Shape)
+  | memberShape (s : Shape)
+  | reifierShape (s : Shape) (required : Bool)
 end
 
-instance : Inhabited Shape := ⟨.mk (.iri default) none [] [] false (.iri sh.Violation) []⟩
+instance : Inhabited Shape := ⟨.mk (.iri default) none [] [] false (.iri sh.Violation) [] [] [] []⟩
 
 namespace Shape
 def id : Shape → Term | mk i .. => i
@@ -107,8 +143,11 @@ def path : Shape → Option Path | mk _ p .. => p
 def targets : Shape → List Target | mk _ _ t .. => t
 def comps : Shape → List Component | mk _ _ _ c .. => c
 def deactivated : Shape → Bool | mk _ _ _ _ d .. => d
-def severity : Shape → Term | mk _ _ _ _ _ s _ => s
-def messages : Shape → List Term | mk _ _ _ _ _ _ m => m
+def severity : Shape → Term | mk _ _ _ _ _ s .. => s
+def messages : Shape → List Term | mk _ _ _ _ _ _ m .. => m
+def settings : Shape → List Setting | mk _ _ _ _ _ _ _ t .. => t
+def conditions : Shape → List Shape | mk _ _ _ _ _ _ _ _ c _ => c
+def wheres : Shape → List Shape | mk _ _ _ _ _ _ _ _ _ w => w
 end Shape
 
 /-! ## Term tests -/
@@ -142,16 +181,24 @@ def termStr? : Term → Option String
   | .lit l => some l.lexical
   | .bnode _ | .triple _ _ _ => none
 
+-- @tg: implements:: [[openspec:shacl12-core#Unique languages with base direction]]
+/-- What `sh:uniqueLang` compares: the language tag and the base direction (SHACL 1.2). -/
+def langKey : Term → Option (String × Option Direction)
+  | .lit (.lang _ t) => some (t, none)
+  | .lit (.dirLang _ t d) => some (t, some d)
+  | _ => none
+
 /-- The language tag of a term. -/
 def langOf : Term → Option String
   | .lit (.lang _ t) | .lit (.dirLang _ t _) => some t
   | _ => none
 
+-- @tg: implements:: [[openspec:shacl12-core#Unions of classes, datatypes and node kinds]]
 /-- Whether a value node passes a term test (§4). -/
 def TermTest.ok : TermTest → Term → Bool
-  | .datatype d, .lit l => l.datatype == d && (!recognized d || l.value?.isSome)
+  | .datatype ds, .lit l => ds.any fun d => l.datatype == d && (!recognized d || l.value?.isSome)
   | .datatype _, _ => false
-  | .nodeKind k, v => k.holds v
+  | .nodeKind ks, v => ks.any (·.holds v)
   | .range b bound, v =>
     match termCompare? v bound, b with
     | some .gt, .minExclusive => true
@@ -193,10 +240,11 @@ def TermTest.iri : TermTest → IRI
   | .languageIn _ => cc "LanguageIn"
   | .in_ _ => cc "In"
 
-/-- The `sh:sourceConstraintComponent` of a component. -/
-def Component.iri : Component → IRI
+/-- The `sh:sourceConstraintComponent` of a component that refers to no shape. -/
+def LocalComp.iri : LocalComp → IRI
   | .test t => t.iri
   | .class_ _ => cc "Class"
+  | .rootClass _ => cc "RootClass"
   | .minCount _ => cc "MinCount"
   | .maxCount _ => cc "MaxCount"
   | .uniqueLang => cc "UniqueLang"
@@ -204,6 +252,18 @@ def Component.iri : Component → IRI
   | .disjoint _ => cc "Disjoint"
   | .lessThan _ => cc "LessThan"
   | .lessThanOrEquals _ => cc "LessThanOrEquals"
+  | .subsetOf _ => cc "SubsetOf"
+  | .closed _ => cc "Closed"
+  | .closedByTypes _ _ => cc "Closed"
+  | .hasValue _ => cc "HasValue"
+  | .minListLength _ => cc "MinListLength"
+  | .maxListLength _ => cc "MaxListLength"
+  | .uniqueMembers _ => cc "UniqueMembers"
+  | .uniqueValuesFor _ _ => cc "UniqueValuesFor"
+
+/-- The `sh:sourceConstraintComponent` of a component. -/
+def Component.iri : Component → IRI
+  | .loc c => c.iri
   | .not _ => cc "Not"
   | .and _ => cc "And"
   | .or _ => cc "Or"
@@ -212,7 +272,6 @@ def Component.iri : Component → IRI
   | .property _ => cc "Property"
   | .qualifiedMin .. => cc "QualifiedMinCount"
   | .qualifiedMax .. => cc "QualifiedMaxCount"
-  | .closed _ => cc "Closed"
-  | .hasValue _ => cc "HasValue"
-
-end LeanRDF.Shacl
+  | .someValue _ => cc "SomeValue"
+  | .memberShape _ => cc "MemberShape"
+  | .reifierShape .. => cc "ReifierShape"end LeanRDF.Shacl

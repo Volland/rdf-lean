@@ -3,7 +3,7 @@ type: Decision
 status: accepted
 date: 2026-10-29
 owner: Volodymyr Pavlyshyn
-openspec: [rdf-core, ntriples, rdf-semantics, rdfs-entailment, elpi-bridge, certificates, demo, turtle, release, datasets, xsd-values, oxilite-bridge, sparql-algebra, sparql-syntax, owl-rl, shacl-core, owl-el, statement-graphs, certificate-check, rdf-canonicalization, inconsistency, countermodels, write-gate, entailment-decision, rdf-xml, differential-testing, kernel-check, trust-manifest, certified-memory, policy-decisions, mcp-server, distribution, sparql-entailment, assurance-pack]
+openspec: [rdf-core, ntriples, rdf-semantics, rdfs-entailment, elpi-bridge, certificates, demo, turtle, release, datasets, xsd-values, oxilite-bridge, sparql-algebra, sparql-syntax, owl-rl, shacl-core, owl-el, statement-graphs, certificate-check, rdf-canonicalization, inconsistency, countermodels, write-gate, entailment-decision, rdf-xml, differential-testing, kernel-check, trust-manifest, certified-memory, policy-decisions, mcp-server, distribution, sparql-entailment, assurance-pack, shacl12-core, shacl12-conditional]
 ---
 # Decisions
 
@@ -3319,13 +3319,16 @@ The shapes reader returns an error for a shape that uses something the validator
 
 **Context.** The theorems are about the schema the reader returns. The reader skipped what it did not know, so `sh:reifierShape`, `sh:sparql` or the typo `sh:minCuont` gave the verdict `proven` for shapes that lacked the constraint. On the W3C SHACL 1.2 Core tests, 32 of 173 reports conformed where a violation is expected.
 
-**Decision.** `Support.lean` holds two closed lists: the properties `readRaw` reads and those that do not affect validation. Any other property of the SHACL namespace on a shape is an error, as are parameters of constraint components the shapes graph declares, settings on reified parameters, unknown targets and `sh:entailment`. Declared shapes are checked even when no target reaches them, since the target may be the misspelt part. Deactivated shapes may use anything. Rejected: a warning beside the verdict, which agents do not read; a list of known unsupported properties, which misses typos and the next draft; a verdict of its own, since exit 3 already says that nothing was decided.
+**Decision.** `Support.lean` holds two closed lists: the properties `readRaw` reads and those that do not affect validation. Any other property of the SHACL namespace on a shape is an error, as are parameters of constraint components the shapes graph declares, settings on reified parameters, unknown targets and `sh:entailment`. Declared shapes, and every subject of a target or a constraint parameter, are checked even when no target reaches them, since the target may be the misspelt part; values of `sh:parameter` in a constraint component are exempt. Deactivated shapes may use anything. Rejected: a warning beside the verdict, which agents do not read; a list of known unsupported properties, which misses typos and the next draft; a verdict of its own, since exit 3 already says that nothing was decided.
+
+**Ill-formed shapes.** `tighten-shacl-reader` extends the rule to known properties whose constraint was still lost: two values of a single-valued property, an unusable pattern, a path node with two operators and a reference to an IRI without triples. Readings the W3C tests require are kept (`path-strange-001`, `qualified-001`). A rule is added when breaking it loses a constraint or makes the result depend on a choice; the rest of §6.12 is not checked.
 
 **Consequences.** Shapes graphs that relied on an ignored constraint now fail to load, with the shape and the property named. A constraint LeanRDF lacks can be kept in a deactivated shape. Each SHACL 1.2 feature moves from refused to read when its change implements it.
 
 - motivated_by:: [[constraints#SHACL Core]] {weight: primary}
 - motivated_by:: [[decisions#Elpi finds, Lean checks]] {weight: secondary, note: "a failure of untrusted code must surface as a refusal"}
 - introduced_by:: [[changes#reject-unsupported-shacl]]
+- changed_by:: [[changes#tighten-shacl-reader]]
 
 ## Every severity counts against conformance
 
@@ -3335,10 +3338,76 @@ A SHACL result of any severity makes the report not conform, also `sh:Debug` and
 
 **Decision.** Keep the 1.0 rule, decided on 2026-12-23: failing on a debug result errs on the safe side for a write gate. Rejected: a second verdict without the two severities, since each caller would have to say which one it means.
 
-**Consequences.** A shapes graph written for the 1.2 default can fail here and conform elsewhere. `sh:deactivated true` switches a shape off. Under negation the rule is not on the safe side: a node that fails only the debug shape in `sh:not` conforms here and violates under the 1.2 default. The planned [[changes#tighten-shacl-reader]] therefore refuses severities outside `sh:Violation`, `sh:Warning` and `sh:Info` on shapes read through a negative or mixed reference.
+**Consequences.** A shapes graph written for the 1.2 default can fail here and conform elsewhere. `sh:deactivated true` switches a shape off. Under negation the rule is not on the safe side: a node that fails only the debug shape in `sh:not` conforms here and violates under the 1.2 default. `Support.checkSeverities` therefore refuses severities outside `sh:Violation`, `sh:Warning` and `sh:Info` on shapes that a path with a negative or mixed reference leads to ([[changes#tighten-shacl-reader]]).
 
 - motivated_by:: [[constraints#SHACL Core]] {weight: primary}
 - introduced_by:: [[changes#add-shacl12-core]]
+
+## Components declare what they read
+
+A component says which pairs of a node and a shape it reads at a focus node, and the recursion proofs are stated over that. Components that refer to no shape share one type with one semantics, computation and correctness lemma.
+
+**Context.** The fixpoint proofs assumed that a referenced shape is read at a value node. `sh:memberShape` reads it at list members and `sh:reifierShape` at reifiers. Every new component also needed a case in two syntaxes, two semantics, two validators and the agreement proof.
+
+**Decision.** `LocalComp` holds the components without references, embedded in trees and schemas by one constructor. `ReadsAt` and `readNodes` give what the others read; a new one is a positive reference, since it holds more often when the referenced shape conforms more often, so stratification keeps its definition. Reifiers are matched by term equality and SHACL lists are a relation (`ListOf`). Rejected: dropping the tree semantics, which is the readable statement of SHACL 1.0; rewriting 1.2 shapes to 1.0 shapes, since reports would name shapes the user never wrote.
+
+**Consequences.** `schemaConforms_conservative` proves that schemas and data without the additions conform exactly as before, so the unchanged theorem texts keep their meaning.
+
+- motivated_by:: [[constraints#Approximation fixpoint theory for recursive SHACL]] {weight: primary}
+- introduced_by:: [[changes#add-shacl12-core]]
+
+## Settings stand beside components
+
+A shape keeps a severity and messages for each component in a list beside the components. The validators apply them when they build results, so the semantics do not see them.
+
+**Context.** SHACL 1.2 lets a reified parameter triple carry `sh:severity`, `sh:message` and `sh:deactivated`.
+
+**Decision.** `Setting` is filled from the shape's own settings when the triple has none. A deactivated constraint is left out while reading, before its parameter is checked for support. A severity or message on a `sh:property` triple is refused: the results belong to the property shape and the draft does not say which wins.
+
+**Consequences.** `compResults` and the semantics see the components as before.
+
+- motivated_by:: [[decisions#Unsupported shapes are refused, not ignored]] {weight: secondary}
+- introduced_by:: [[changes#add-shacl12-core]]
+
+## Shapes named by the data
+
+`sh:shape` in the data graph adds focus nodes to a shape. A name without a shape is found by one check that both command lines run: `leanrdf-shacl` exits 3, and the gate rejects the write.
+
+**Context.** The reader cannot find a missing shape, since only the data names it.
+
+**Decision.** Every declared or parameterised node is read as a shape and gets an explicit target. `missingShapes` lists the triples that name none. The gate checks the post-state, so such a triple does not enter the store and a delta that removes one passes. Rejected: ignoring the triple, which would hide that nothing was validated; an input error at the gate, since the writer caused it and can repair it.
+
+**Consequences.** Data written for another purpose with `sh:shape` now changes the verdict.
+
+- motivated_by:: [[decisions#Unsupported shapes are refused, not ignored]] {weight: primary}
+- introduced_by:: [[changes#add-shacl12-core]]
+
+## A condition is a negative reference
+
+A pair of a node and a shape is violated only when every `sh:condition` of the shape conforms at the node, so more conformance of a condition gives more violations: the edge is negative, as for `sh:not`.
+
+**Context.** `sh:condition` guards all constraints of a shape and is read at the focus node, also for a property shape.
+
+**Decision.** Conditions are a field of the shape, not a component; `violOp` reads them from its negative argument, and `depsX` and the stratification include them. The reader adds the node shapes of a class condition's superclasses. Rejected: rewriting to `sh:or ( [ sh:not c ] S )`, since results would come from the `sh:or` and conditions produce none.
+
+**Consequences.** A cycle through a condition is not stratified and can leave a node undetermined.
+
+- motivated_by:: [[constraints#Approximation fixpoint theory for recursive SHACL]] {weight: primary}
+- introduced_by:: [[changes#add-shacl12-conditional-shapes]]
+
+## Targets by shape are read off the typing
+
+The nodes selected by `sh:targetWhere` are read from the finished typing, which adds no reference edge. A node whose selection is undetermined is not skipped: it is listed as undetermined unless it conforms anyway.
+
+**Context.** Whether a node is a focus node does not change whether it conforms, although SHACL 1.2 calls such a loop recursive.
+
+**Decision.** `SchemaConforms` asks of every node that may be a focus node that it conforms (`MayFocus`); results are given for those that certainly are one (`Focus`). `validateSchema_undetermined` states the listed pairs accordingly. A key (`sh:uniqueValuesFor`) beside `sh:targetWhere` is refused, since its target set would depend on the typing. Rejected: treating undetermined as not selected, which would skip a check silently.
+
+**Consequences.** A selecting shape is typed at every subject and object of the data graph.
+
+- motivated_by:: [[decisions#Undetermined is a third outcome, not a violation]] {weight: primary}
+- motivated_by:: [[decisions#Unsupported shapes are refused, not ignored]] {weight: secondary}
+- introduced_by:: [[changes#add-shacl12-conditional-shapes]]
 
 ## User finders run without effects
 

@@ -33,38 +33,15 @@ def oneB (pB nB : Term → Nat → Bool) : List Nat → Term → Bool
   | [], _ => false
   | j :: js, v => (pB v j && js.all (fun k => !nB v k)) || (!nB v j && oneB pB nB js v)
 
+-- @tg: implements:: [[openspec:shacl12-core#Some value conforms]]
+-- @tg: implements:: [[openspec:shacl12-core#List components]]
 -- @tg: implements:: [[openspec:shacl-core#Proven schema validator]]
 /-- The results of a component at a focus node, conformance to a referenced shape being read
 from `pB` at positive occurrences and `nB` at negative ones. For `sh:property` it gives one
 result per non-conforming value node; the report replaces them by the property shape's own
 results. -/
 def compResultsR (k : Ctx) (pB nB : Term → Nat → Bool) : RComponent → Term → List Result
-  | .test t, x => ((vals X k.path x).filter fun v => !t.ok v).map fun v => k.mk' x (some v) t.iri
-  | .class_ c, x =>
-    ((vals X k.path x).filter fun v => !instB X v c).map fun v =>
-      k.mk' x (some v) (.class_ c : RComponent).iri
-  | .minCount n, x =>
-    if (vals X k.path x).length < n then [k.mk' x none (.minCount n : RComponent).iri] else []
-  | .maxCount n, x =>
-    if n < (vals X k.path x).length then [k.mk' x none (.maxCount n : RComponent).iri] else []
-  | .uniqueLang, x =>
-    (dupLangs (vals X k.path x)).map fun _ => k.mk' x none (RComp.uniqueLang : RComponent).iri
-  | .equals p, x =>
-    let vs := vals X k.path x
-    let os := valueNodesX X (.pred p) x
-    ((vs.filter fun v => !os.contains v) ++ (os.filter fun o => !vs.contains o)).map fun v =>
-      k.mk' x (some v) (.equals p : RComponent).iri
-  | .disjoint p, x =>
-    ((vals X k.path x).filter fun v => decide (⟨x, .iri p, v⟩ ∈ G)).map fun v =>
-      k.mk' x (some v) (.disjoint p : RComponent).iri
-  | .lessThan p, x =>
-    ((vals X k.path x).flatMap fun v =>
-      ((valueNodesX X (.pred p) x).filter fun w => !lessB false v w).map fun _ => v).map fun v =>
-      k.mk' x (some v) (.lessThan p : RComponent).iri
-  | .lessThanOrEquals p, x =>
-    ((vals X k.path x).flatMap fun v =>
-      ((valueNodesX X (.pred p) x).filter fun w => !lessB true v w).map fun _ => v).map fun v =>
-      k.mk' x (some v) (.lessThanOrEquals p : RComponent).iri
+  | .loc c, x => localResults X k c x
   | .not j, x =>
     ((vals X k.path x).filter fun v => nB v j).map fun v => k.mk' x (some v) (.not j : RComponent).iri
   | .and js, x =>
@@ -87,12 +64,15 @@ def compResultsR (k : Ctx) (pB nB : Term → Nat → Bool) : RComponent → Term
   | .qualifiedMax j n sibs, x =>
     if n < ((vals X k.path x).filter fun v => nB v j && sibs.all (fun l => !pB v l)).length
     then [k.mk' x none (.qualifiedMax j n sibs : RComponent).iri] else []
-  | .closed allowed, x =>
-    (vals X k.path x).flatMap fun v =>
-      ((X.bySubj.get.getD v []).filter fun t => !allowedB allowed t.p).map fun t =>
-        { k.mk' x (some t.o) (.closed allowed : RComponent).iri with path := predPath t.p }
-  | .hasValue t, x =>
-    if (vals X k.path x).contains t then [] else [k.mk' x none (.hasValue t : RComponent).iri]
+  | .someValue j, x =>
+    if (vals X k.path x).any fun v => pB v j then []
+    else [k.mk' x none (.someValue j : RComponent).iri]
+  | .memberShape j, x =>
+    ((vals X k.path x).filter fun v => !(listX X v).any fun ms => ms.all fun m => pB m j).map fun v =>
+      k.mk' x (some v) (.memberShape j : RComponent).iri
+  | .reifierShape j required, x =>
+    (reifierVals X k.path required (fun r => pB r j) x).map fun v =>
+      k.mk' x (some v) (.reifierShape j required : RComponent).iri
 
 /-- What a schema shape contributes to its results. -/
 def RShape.ctx (r : RShape) : Ctx := ⟨r.id, r.path, r.severity, r.messages⟩
@@ -101,7 +81,8 @@ def RShape.ctx (r : RShape) : Ctx := ⟨r.id, r.path, r.severity, r.messages⟩
 `violOp`. -/
 def violB (σ : Schema) (pB nB : Term → Nat → Bool) (x : Term) (i : Nat) : Bool :=
   let r := σ.get i
-  !r.deactivated && r.comps.any fun c => !(compResultsR X r.ctx pB nB c x).isEmpty
+  !r.deactivated && r.conditions.all (nB x) &&
+    r.comps.any fun c => !(compResultsR X r.ctx pB nB c x).isEmpty
 
 end
 
@@ -157,29 +138,40 @@ def nodeTargets : List Term :=
     | .node t => some t
     | _ => none
 
+/-- The constants the paths of the schema add to value nodes. -/
+def constants : List Term := σ.shapes.toList.flatMap fun r => (r.path.map Path.constants).getD []
+
 /-- A bound on the indices: past every shape and every reference. -/
-def bound : Nat := σ.size + 1 + (σ.refs.map (·.2.1)).foldr max 0
+def bound : Nat :=
+  σ.size + 1 + (σ.refs.map (·.2.1) ++ σ.shapes.toList.flatMap (·.wheres)).foldr max 0
 
 end Schema
 
 /-- The domain of the computation: the terms of the data graph and the target nodes. -/
-def domain (G : Graph) (σ : Schema) : List Term := graphTerms G ++ σ.nodeTargets
+def domain (G : Graph) (σ : Schema) : List Term := graphTerms G ++ σ.nodeTargets ++ σ.constants
 
 section
 
 variable {G : Graph} (X : GIdx G) (σ : Schema)
 
 /-- The domain, from the indexes of the graph. -/
-def domainX : List Term := X.terms.get ++ σ.nodeTargets
+def domainX : List Term := X.terms.get ++ σ.nodeTargets ++ σ.constants
 
 /-- The pairs the computation may cover: the domain crossed with the indices. -/
 def pairsX : List (Term × Nat) := (domainX X σ).flatMap fun x => (List.range σ.bound).map (x, ·)
 
-/-- The pairs the typing of `(x, i)` reads: each value node of `x` under shape `i` with each
-shape a component of `i` refers to. -/
+/-- The nodes a component reads a referenced shape at, computed (`ReadsAt`). -/
+def readNodes (path : Option Path) : RComponent → Term → List Term
+  | .memberShape _, x => (vals X path x).flatMap fun v => (listX X v).getD []
+  | .reifierShape _ _, x => (vals X path x).flatMap (reifiersX X path x)
+  | _, x => vals X path x
+
+/-- The pairs the typing of `(x, i)` reads: each shape a component of `i` refers to, at each
+node the component reads it at. -/
 def depsX (p : Term × Nat) : List (Term × Nat) :=
   let r := σ.get p.2
-  r.comps.flatMap fun c => (vals X r.path p.1).flatMap fun v => (c.refs.map (·.1)).map (v, ·)
+  (r.comps.flatMap fun c => (readNodes X r.path c p.1).flatMap fun v => (c.refs.map (·.1)).map (v, ·))
+    ++ r.conditions.map (p.1, ·)
 
 /-- The pairs reached from `seeds` through `depsX`: the pairs the computation covers. -/
 def universeX (seeds : List (Term × Nat)) : List (Term × Nat) :=
@@ -205,6 +197,36 @@ def focusNodesR (r : RShape) : List Term := uniqF (r.targets.flatMap (targetNode
 def fociX : List (Term × Nat) :=
   (List.range σ.size).flatMap fun i => (focusNodesR X (σ.get i)).map (·, i)
 
+/-! ## Selected focus nodes -/
+
+/-- The pairs whose typing decides a selection: each node of the data graph with each selecting
+shape. -/
+def selectingX : List (Term × Nat) :=
+  (List.range σ.size).flatMap fun i =>
+    (σ.get i).wheres.flatMap fun w => (uniqF (nodeTerms G)).map (·, w)
+
+/-- The pairs a selecting shape may add to the focus pairs: each node of the data graph with
+each shape that has one. -/
+def selectableX : List (Term × Nat) :=
+  (List.range σ.size).flatMap fun i =>
+    if (σ.get i).wheres.isEmpty then [] else (uniqF (nodeTerms G)).map (·, i)
+
+/-- The pairs whose typings are computed: the targeted pairs, the pairs a selecting shape may
+add, and those of the selections. -/
+def seedsX : List (Term × Nat) := fociX X σ ++ selectableX σ (G := G) ++ selectingX σ (G := G)
+
+/-- A node conforms to a selecting shape of `i`, `p` being the possible violations: it is
+certainly selected. -/
+def selectedB (p : BSet) (x : Term) (i : Nat) : Bool := (σ.get i).wheres.any fun w => !p.mem x w
+
+/-- The focus pairs: the targeted ones, and those a selecting shape may select, `c` being the
+certain violations. -/
+def candidatesX (c : BSet) : List (Term × Nat) :=
+  let foci := fociX X σ
+  let targeted := Std.HashSet.ofList foci
+  foci ++ (selectableX σ (G := G)).filter fun (x, i) =>
+    !targeted.contains (x, i) && (σ.get i).wheres.any fun w => !c.mem x w
+
 /-! ## Results -/
 
 variable (cB pB : Term → Nat → Bool)
@@ -219,11 +241,11 @@ def resultsR : Nat → List (Term × Nat) → Term → Nat → List Result
   | n + 1, anc, v, j =>
     let r := σ.get j
     if r.deactivated then []
-    else r.comps.flatMap fun
-      | .property l =>
+    else (withSettings r.comps r.settings).flatMap fun
+      | (.property l, _) =>
         ((vals X r.path v).filter fun w => cB w l && !anc.contains (w, l)).flatMap fun w =>
           resultsR n ((w, l) :: anc) w l
-      | c => compResultsR X r.ctx (fun w l => !cB w l) (fun w l => !pB w l) c v
+      | (c, s) => compResultsR X (r.ctx.setting s) (fun w l => !cB w l) (fun w l => !pB w l) c v
 
 end
 
@@ -239,15 +261,17 @@ structure SchemaReport where
 /-- Validate the data graph against a schema, with the indexes of the graph built once. -/
 def validateSchema (G : Graph) (σ : Schema) : SchemaReport :=
   let X := GIdx.build G
-  let foci := fociX X σ
-  let U := universeX X σ foci
+  let U := universeX X σ (seedsX X σ)
   let c := certainB X σ U
   let p := stableB X σ U c
   let fuel := U.length + 1
-  { conforms := foci.all fun (x, i) => !c.mem x i && !p.mem x i
-    results := foci.flatMap fun (x, i) =>
-      if c.mem x i then resultsR X σ c.mem p.mem fuel [(x, i)] x i else []
-    undetermined := foci.filter fun (x, i) => !c.mem x i && p.mem x i }
+  let pairs := candidatesX X σ c
+  let targeted := Std.HashSet.ofList (fociX X σ)
+  let sure := fun (x, i) => targeted.contains (x, i) || selectedB σ p x i
+  { conforms := pairs.all fun (x, i) => !c.mem x i && !p.mem x i
+    results := pairs.flatMap fun (x, i) =>
+      if sure (x, i) && c.mem x i then resultsR X σ c.mem p.mem fuel [(x, i)] x i else []
+    undetermined := pairs.filter fun (x, i) => (c.mem x i || p.mem x i) && !(sure (x, i) && c.mem x i) }
 
 /-- The typing of a pair, computed (`typingB_eq`). -/
 def typingB (G : Graph) (σ : Schema) (x : Term) (i : Nat) : Truth3 :=

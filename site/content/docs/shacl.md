@@ -75,7 +75,7 @@ The semantics (SHACL §3.4 leaves it to implementations) is the well-founded fix
 |---|---|
 | `validateSchema_conforms` | `(validateSchema G Σ).conforms = true ↔ SchemaConforms G Σ` |
 | `validateSchema_sound` | every result of the report is a `ViolationR` |
-| `validateSchema_undetermined` | a pair is listed exactly when it is a focus pair whose typing is `undetermined` |
+| `validateSchema_undetermined` | a pair is listed exactly when it may be a focus pair, does not conform, and does not certainly violate a shape it is certainly a focus node of; without `sh:targetWhere`, the focus pairs whose typing is `undetermined` |
 | `typingB_eq` | the computed typing equals `Typing` |
 | `schemaConforms_ofShapes` | `SchemaConforms G (Schema.ofShapes S) ↔ DataConforms G S` |
 | `typing_total_of_stratified` | a stratified schema leaves nothing undetermined |
@@ -101,11 +101,48 @@ When the shapes and the data come from different files, rename the shapes graph'
 
 All 98 W3C SHACL Core tests pass, and the skip list is empty.
 
+## SHACL 1.2 Core
+
+The [SHACL 1.2 Core](https://www.w3.org/TR/shacl12-core/) Working Draft of 17 December 2026 adds these, with the same theorems:
+
+- **Provenance:** `sh:reifierShape` and `sh:reificationRequired` over RDF 1.2 reifiers, and the node kind `sh:TripleTerm`.
+- **Unions:** a list as the value of `sh:class`, `sh:datatype` or `sh:nodeKind`.
+- **Property pairs:** paths as values of `sh:equals`, `sh:disjoint`, `sh:lessThan` and `sh:lessThanOrEquals`, and `sh:subsetOf`.
+- **Shapes and classes:** `sh:someValue`, `sh:rootClass`.
+- **Lists:** `sh:memberShape`, `sh:minListLength`, `sh:maxListLength`, `sh:uniqueMembers`.
+- **Keys and closing:** `sh:uniqueValuesFor`, `sh:closed sh:ByTypes`.
+- **Value nodes:** constant `sh:values` and `sh:defaultValue`.
+- **Targets:** `sh:shape` in the data graph, `sh:ShapeClass`. A `sh:shape` that names no shape is an input error for `leanrdf-shacl`, and the gate rejects the write.
+- **Per constraint:** `sh:severity`, `sh:message` and `sh:deactivated` on a reified parameter, as in `sh:minCount 1 {| sh:severity sh:Warning |}`.
+
+### Conditional shapes and selected targets
+
+- `sh:condition` on a shape: a focus node is checked against the shape's constraints only when it conforms to every condition; otherwise it conforms. A condition that is a class brings in the node shapes of its superclasses. Conditions produce no results of their own.
+- `sh:targetWhere`: the subjects and objects of the data graph that conform to the given shape are focus nodes. When whether a node is selected is undetermined, the node is listed as undetermined unless it conforms to the shape anyway, so no check is skipped.
+
+A condition counts as a negative reference, like `sh:not`: a cycle through it is not stratified and can leave nodes undetermined. A shape with both `sh:targetWhere` and `sh:uniqueValuesFor` is refused, and so are `sh:Debug` and `sh:Trace` severities in conditions and selections.
+
+`schemaConforms_conservative` proves that shapes and data that use none of these conform exactly as under SHACL 1.0. Three readings changed for existing files: `sh:uniqueLang` separates base directions, `sh:shape` in the data adds focus nodes, and `sh:defaultValue` supplies a value node, so it can satisfy `sh:minCount`.
+
+The W3C SHACL 1.2 Core tests are pinned at commit `81ce354`: 169 pass and 4 are skipped, each with a reason (an at-risk feature, and severities that SHACL 1.2 leaves out of conformance).
+
+[`examples/claim-provenance/`](https://github.com/volland/rdf-lean/tree/main/examples/claim-provenance) requires a source and a date for each claim, at the gate and with reifier shapes. The gate cannot admit reifiers, since its records reserve `rdf:reifies`.
+
 ## Not supported
 
-A shape that uses something LeanRDF does not implement is an **input error** (exit 3) that names the shape and the property. It is never validated without the constraint, because the report would then be a theorem about other shapes than yours. This covers SHACL 1.2 parameters such as `sh:reifierShape`, SPARQL constraints, parameters of constraint components your shapes graph declares, `sh:entailment`, and misspelt properties such as `sh:minCuont`. To keep such a constraint in the file, put it in a shape with `sh:deactivated true`. Annotations (`sh:name`, `sh:description`, `sh:order`, `sh:group`, `sh:defaultValue`) are read and do not affect validation.
+A shape that uses something LeanRDF does not implement is an **input error** (exit 3) that names the shape and the property. It is never validated without the constraint, because the report would then be a theorem about other shapes than yours. This covers `sh:singleLine`, computed node expressions, SPARQL constraints, parameters of constraint components your shapes graph declares, `sh:entailment`, and misspelt properties such as `sh:minCuont`. To keep such a constraint in the file, put it in a shape with `sh:deactivated true`. Annotations (`sh:name`, `sh:description`, `sh:order`, `sh:group`) are read and do not affect validation.
 
-A result of any severity makes the report not conform, also `sh:Debug` and `sh:Trace`, which the SHACL 1.2 draft leaves out by default.
+An **ill-formed shape** is an input error too when reading it would lose a constraint or pick one of several values:
+
+- two values of `sh:severity`, `sh:deactivated`, `sh:datatype`, `sh:nodeKind`, `sh:flags`, `sh:closed`, `sh:uniqueLang` or `sh:qualifiedValueShapesDisjoint`;
+- a `sh:pattern` or `sh:flags` the regular expression engine cannot use;
+- a path node with two operators, such as `sh:inversePath` and `sh:zeroOrMorePath`;
+- a reference to an IRI the shapes graph says nothing about, such as `sh:node ex:Typo` (`sh:not []` is read);
+- an unsupported property on a node that has a target or a constraint parameter, typed as a shape or not.
+
+A result of any severity makes the report not conform, also `sh:Debug` and `sh:Trace`, which the SHACL 1.2 draft leaves out by default. Below a negation that reading would let more data conform, so a severity other than `sh:Violation`, `sh:Warning` and `sh:Info` is refused on a shape read through `sh:not`, `sh:xone` or the negative side of a qualified count.
+
+The JSON verdict says what was checked: `shapes`, the number of shapes read, and `focusNodes`, the number of pairs of a focus node and a shape. Both are 0 for an empty shapes graph.
 
 - **`owl:imports`** is not followed: merge imported shapes into the file first.
 

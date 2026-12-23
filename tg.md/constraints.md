@@ -334,6 +334,20 @@ A data graph conforms to a shapes graph when every focus node of every shape con
 - constrains:: [[decisions#SHACL Core with a validator proven against its semantics]] {strength: must}
 - constrains:: [[decisions#Admission is a pure function with theorems]] {strength: must}
 
+## SHACL 1.2 Core additions
+
+SHACL 1.2 Core adds reifier shapes, unions, path-valued property pairs, list and key components, `sh:shape` targets, constant `sh:values` and `sh:defaultValue`, and settings per constraint. It binds every `shacl12-core` requirement.
+
+The draft is a Working Draft, so the tests are pinned at W3C commit `81ce354` and the date below says which text is meant; a newer draft is a new change. The requirements get typed edges when [[changes#add-shacl12-core]] is archived.
+
+- source:: SHACL 1.2 Core (W3C Working Draft, 17 December 2026)
+- constrains:: [[decisions#Components declare what they read]] {strength: must}
+- constrains:: [[decisions#Settings stand beside components]] {strength: must}
+- constrains:: [[decisions#Shapes named by the data]] {strength: must}
+- constrains:: [[decisions#A condition is a negative reference]] {strength: must, note: "§3.1.6, openspec:shacl12-conditional; typed edges once archived"}
+- constrains:: [[decisions#Targets by shape are read off the typing]] {strength: must, note: "§3.1.3"}
+- constrains:: [[decisions#Every severity counts against conformance]] {strength: should, note: "a deliberate departure from §6.9.1.2 for sh:Debug and sh:Trace"}
+
 ## Approximation fixpoint theory for recursive SHACL
 
 For recursive SHACL with negation, the well-founded semantics is the well-founded fixpoint of the approximator of the violation operator: monotone in positive and antitone in negative references, with stable fixpoints alternating to it.

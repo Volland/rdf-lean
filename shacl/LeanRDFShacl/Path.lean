@@ -23,6 +23,9 @@ inductive Path where
   | zeroOrMore (p : Path)
   | oneOrMore (p : Path)
   | zeroOrOne (p : Path)
+  /-- A predicate path of a shape with a constant `sh:values` or `sh:defaultValue` (SHACL 1.2).
+  As a path it reaches what `p` reaches; the constants are added to a shape's value nodes. -/
+  | extended (p : IRI) (extra fallback : Option Term)
   deriving Inhabited, Repr
 
 mutual
@@ -35,6 +38,7 @@ def Path.beq : Path → Path → Bool
   | .zeroOrMore p, .zeroOrMore q => p.beq q
   | .oneOrMore p, .oneOrMore q => p.beq q
   | .zeroOrOne p, .zeroOrOne q => p.beq q
+  | .extended p e d, .extended q e' d' => p == q && e == e' && d == d'
   | _, _ => false
 def Path.beqList : List Path → List Path → Bool
   | [], [] => true
@@ -43,6 +47,21 @@ def Path.beqList : List Path → List Path → Bool
 end
 
 instance : BEq Path := ⟨Path.beq⟩
+
+/-- The predicate of a predicate path, with or without constants. -/
+def Path.predicate : Path → Option IRI
+  | .pred p | .extended p _ _ => some p
+  | _ => none
+
+/-- The path as the shapes graph writes it in `sh:path`. -/
+def Path.plain : Path → Path
+  | .extended p _ _ => .pred p
+  | p => p
+
+/-- The constants a path adds to value nodes. -/
+def Path.constants : Path → List Term
+  | .extended _ e d => e.toList ++ d.toList
+  | _ => []
 
 /-- The terms of a graph, in every position. -/
 def graphTerms (G : Graph) : List Term := G.toList.flatMap fun t => [t.s, t.p, t.o]
@@ -66,6 +85,7 @@ inductive ValueNode (G : Graph) : Path → Term → Term → Prop
       ValueNode G (.zeroOrMore p) x z → ValueNode G p z y → ValueNode G (.oneOrMore p) x y
   | optNone {p : Path} {x : Term} : ValueNode G (.zeroOrOne p) x x
   | optSome {p : Path} {x y : Term} : ValueNode G p x y → ValueNode G (.zeroOrOne p) x y
+  | ext {p : IRI} {e d : Option Term} {x y : Term} : ⟨x, .iri p, y⟩ ∈ G → ValueNode G (.extended p e d) x y
 
 /-- A path either stays put or moves between terms of the graph. -/
 theorem ValueNode.ends {G : Graph} {p : Path} {x y : Term} (h : ValueNode G p x y) :
@@ -93,6 +113,7 @@ theorem ValueNode.ends {G : Graph} {p : Path} {x y : Term} (h : ValueNode G p x 
   | plus _ _ ih1 ih2 => exact tr ih1 ih2
   | optNone => exact .inl rfl
   | optSome _ ih => exact ih
+  | ext h => exact .inr (hT h)
 
 /-! ## Lists without duplicates -/
 
@@ -242,6 +263,7 @@ def vn (G : Graph) : Path → Term → List Term
   | .oneOrMore p, x =>
     (closure (fun y => vn G p y) ((graphTerms G).length + 2) [x]).flatMap fun y => vn G p y
   | .zeroOrOne p, x => x :: vn G p x
+  | .extended p _ _, x => (G.toList.filter fun t => t.s == x && t.p == .iri p).map (·.o)
 /-- The value nodes of a sequence from each of a list of nodes. -/
 def seqNodes (G : Graph) : List Path → List Term → List Term
   | [], S => S
@@ -343,6 +365,14 @@ theorem vn_iff (G : Graph) : ∀ (p : Path) (x y : Term), y ∈ vn G p x ↔ Val
       cases h with
       | optNone => exact .inl rfl
       | optSome h => exact .inr h
+  | .extended q e d, x, y => by
+    simp only [vn, List.mem_map, List.mem_filter, Graph.mem_toList, Bool.and_eq_true, beq_iff_eq]
+    constructor
+    · rintro ⟨⟨s, p, o⟩, ⟨ht, rfl, rfl⟩, rfl⟩
+      exact .ext ht
+    · intro h
+      cases h with
+      | ext h => exact ⟨_, ⟨h, rfl, rfl⟩, rfl⟩
 theorem seqNodes_iff (G : Graph) : ∀ (ps : List Path) (S : List Term) (y : Term),
     y ∈ seqNodes G ps S ↔ ∃ x ∈ S, ValueNode G (.seq ps) x y
   | [], S, y => by

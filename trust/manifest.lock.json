@@ -1002,6 +1002,12 @@
     {
       "axioms": ["Classical.choice", "Quot.sound", "propext"],
       "clean": true,
+      "name": "LeanRDF.Shacl.schemaConforms_conservative",
+      "package": "leanrdf-shacl"
+    },
+    {
+      "axioms": ["Classical.choice", "Quot.sound", "propext"],
+      "clean": true,
       "name": "LeanRDF.Shacl.schemaConforms_ofShapes",
       "package": "leanrdf-shacl"
     },

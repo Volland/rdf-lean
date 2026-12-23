@@ -1,0 +1,6 @@
+# W3C SHACL 1.2 Core tests that ShaclTests.W3C skips: test key and reason.
+# Reasons: at-risk, severity-default.
+misc/severity-004 severity-default
+misc/severity-005 severity-default
+property/singleLine-001 at-risk
+validation-reports/conformance-disallows-001 severity-default
