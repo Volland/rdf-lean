@@ -75,7 +75,7 @@ The semantics (SHACL §3.4 leaves it to implementations) is the well-founded fix
 |---|---|
 | `validateSchema_conforms` | `(validateSchema G Σ).conforms = true ↔ SchemaConforms G Σ` |
 | `validateSchema_sound` | every result of the report is a `ViolationR` |
-| `validateSchema_undetermined` | a pair is listed exactly when it is a focus pair whose typing is `undetermined` |
+| `validateSchema_undetermined` | a pair is listed exactly when it may be a focus pair, does not conform, and does not certainly violate a shape it is certainly a focus node of; without `sh:targetWhere`, the focus pairs whose typing is `undetermined` |
 | `typingB_eq` | the computed typing equals `Typing` |
 | `schemaConforms_ofShapes` | `SchemaConforms G (Schema.ofShapes S) ↔ DataConforms G S` |
 | `typing_total_of_stratified` | a stratified schema leaves nothing undetermined |
@@ -115,15 +115,22 @@ The [SHACL 1.2 Core](https://www.w3.org/TR/shacl12-core/) Working Draft of 17 De
 - **Targets:** `sh:shape` in the data graph, `sh:ShapeClass`. A `sh:shape` that names no shape is an input error for `leanrdf-shacl`, and the gate rejects the write.
 - **Per constraint:** `sh:severity`, `sh:message` and `sh:deactivated` on a reified parameter, as in `sh:minCount 1 {| sh:severity sh:Warning |}`.
 
+### Conditional shapes and selected targets
+
+- `sh:condition` on a shape: a focus node is checked against the shape's constraints only when it conforms to every condition; otherwise it conforms. A condition that is a class brings in the node shapes of its superclasses. Conditions produce no results of their own.
+- `sh:targetWhere`: the subjects and objects of the data graph that conform to the given shape are focus nodes. When whether a node is selected is undetermined, the node is listed as undetermined unless it conforms to the shape anyway, so no check is skipped.
+
+A condition counts as a negative reference, like `sh:not`: a cycle through it is not stratified and can leave nodes undetermined. A shape with both `sh:targetWhere` and `sh:uniqueValuesFor` is refused, and so are `sh:Debug` and `sh:Trace` severities in conditions and selections.
+
 `schemaConforms_conservative` proves that shapes and data that use none of these conform exactly as under SHACL 1.0. Three readings changed for existing files: `sh:uniqueLang` separates base directions, `sh:shape` in the data adds focus nodes, and `sh:defaultValue` supplies a value node, so it can satisfy `sh:minCount`.
 
-The W3C SHACL 1.2 Core tests are pinned at commit `81ce354`: 157 pass and 16 are skipped, each with a reason (`sh:condition` and `sh:targetWhere`, at-risk features, and severities that SHACL 1.2 leaves out of conformance).
+The W3C SHACL 1.2 Core tests are pinned at commit `81ce354`: 169 pass and 4 are skipped, each with a reason (an at-risk feature, and severities that SHACL 1.2 leaves out of conformance).
 
 [`examples/claim-provenance/`](https://github.com/volland/rdf-lean/tree/main/examples/claim-provenance) requires a source and a date for each claim, at the gate and with reifier shapes. The gate cannot admit reifiers, since its records reserve `rdf:reifies`.
 
 ## Not supported
 
-A shape that uses something LeanRDF does not implement is an **input error** (exit 3) that names the shape and the property. It is never validated without the constraint, because the report would then be a theorem about other shapes than yours. This covers `sh:singleLine`, `sh:condition`, `sh:targetWhere`, computed node expressions, SPARQL constraints, parameters of constraint components your shapes graph declares, `sh:entailment`, and misspelt properties such as `sh:minCuont`. To keep such a constraint in the file, put it in a shape with `sh:deactivated true`. Annotations (`sh:name`, `sh:description`, `sh:order`, `sh:group`) are read and do not affect validation.
+A shape that uses something LeanRDF does not implement is an **input error** (exit 3) that names the shape and the property. It is never validated without the constraint, because the report would then be a theorem about other shapes than yours. This covers `sh:singleLine`, computed node expressions, SPARQL constraints, parameters of constraint components your shapes graph declares, `sh:entailment`, and misspelt properties such as `sh:minCuont`. To keep such a constraint in the file, put it in a shape with `sh:deactivated true`. Annotations (`sh:name`, `sh:description`, `sh:order`, `sh:group`) are read and do not affect validation.
 
 An **ill-formed shape** is an input error too when reading it would lose a constraint or pick one of several values:
 

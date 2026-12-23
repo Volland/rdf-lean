@@ -45,7 +45,7 @@ def readProperties : List IRI :=
    sh.qualifiedValueShapesDisjoint, sh.closed, sh.ignoredProperties, sh.hasValue, sh.in,
    sh.minListLength, sh.maxListLength, sh.uniqueMembers, sh.uniqueValuesFor,
    sh.someValue, sh.memberShape, sh.reifierShape, sh.reificationRequired,
-   sh.values, sh.defaultValue]
+   sh.values, sh.defaultValue, sh.condition, sh.targetWhere]
 
 /-- Properties of a shape that do not affect validation: those of SHACL §2.3.2 and the
 annotations SHACL 1.2 Core §6.11 adds. -/
@@ -65,7 +65,7 @@ typed or not. -/
 def shapeProperties : List IRI :=
   (readProperties.filter fun p =>
     ![sh.path, sh.deactivated, sh.severity, sh.message, sh.values, sh.defaultValue].contains p) ++
-    [sh.iri "target", sh.iri "targetWhere"]
+    [sh.iri "target"]
 
 /-- The severities of the SHACL 1.2 default conformance. -/
 def countedSeverities : List Term := [sh.Violation, sh.Warning, sh.Info].map .iri
@@ -119,7 +119,8 @@ def isTrue (t : Term) : Bool := t == .lit (.typed "true" ⟨Xsd.ns ++ "boolean"�
 /-- The properties of a shape that are no parameters: targets, path and the shape's settings. -/
 def structural : List IRI :=
   [sh.targetNode, sh.targetClass, sh.targetSubjectsOf, sh.targetObjectsOf, sh.path,
-   sh.deactivated, sh.severity, sh.message, sh.values, sh.defaultValue]
+   sh.deactivated, sh.severity, sh.message, sh.values, sh.defaultValue, sh.condition,
+   sh.targetWhere]
 
 /-- Whether a reifier of a triple with predicate `p` may have the property `q`: any parameter,
 also one LeanRDF does not implement, may be deactivated, and one it reads may have a severity
@@ -187,15 +188,18 @@ constraint component, which declare a parameter and are no shapes. -/
 end
 
 -- @tg: implements:: [[openspec:shacl-core#Severities under negation]]
+-- @tg: implements:: [[openspec:shacl12-conditional#Severities in conditions and selections]]
 /-- Refuse a severity the SHACL 1.2 default does not count on a shape that a path of references
 with a negative or mixed one leads to: there, counting it makes data conform that a 1.2
 processor reports. A deactivated shape is exempt, and so is what only it refers to. -/
 @[no_expose] def checkSeverities (σ : Schema) : Except String Unit := do
   let refs := σ.refs
-  let mut todo : List Nat := refs.filterMap fun (i, j, p) =>
-    if p != .pos && !(σ.get i).deactivated then some j else none
+  -- a selecting shape decides what is checked, so it counts like a negative reference
+  let mut todo : List Nat := (refs.filterMap fun (i, j, p) =>
+    if p != .pos && !(σ.get i).deactivated then some j else none) ++
+    σ.shapes.toList.flatMap fun r => if r.deactivated then [] else r.wheres
   let mut seen : Std.HashSet Nat := {}
-  for _ in [0:2 * refs.length + 1] do
+  for _ in [0:2 * refs.length + todo.length + 1] do
     match todo with
     | [] => break
     | i :: rest =>
@@ -210,6 +214,6 @@ processor reports. A deactivated shape is exempt, and so is what only it refers 
         unless countedSeverities.contains r.severity do
           throw s!"{r.id.toNTriples} has the severity {r.severity.toNTriples} and is read through \
             negation, where SHACL 1.0 and 1.2 give opposite answers"
-        todo := (r.comps.flatMap RComp.refs).map (·.1) ++ todo
+        todo := (r.comps.flatMap RComp.refs).map (·.1) ++ r.conditions ++ todo
 
 end LeanRDF.Shacl

@@ -3,7 +3,7 @@ type: Decision
 status: accepted
 date: 2026-10-29
 owner: Volodymyr Pavlyshyn
-openspec: [rdf-core, ntriples, rdf-semantics, rdfs-entailment, elpi-bridge, certificates, demo, turtle, release, datasets, xsd-values, oxilite-bridge, sparql-algebra, sparql-syntax, owl-rl, shacl-core, owl-el, statement-graphs, certificate-check, rdf-canonicalization, inconsistency, countermodels, write-gate, entailment-decision, rdf-xml, differential-testing, kernel-check, trust-manifest, certified-memory, policy-decisions, mcp-server, distribution, sparql-entailment, assurance-pack, shacl12-core]
+openspec: [rdf-core, ntriples, rdf-semantics, rdfs-entailment, elpi-bridge, certificates, demo, turtle, release, datasets, xsd-values, oxilite-bridge, sparql-algebra, sparql-syntax, owl-rl, shacl-core, owl-el, statement-graphs, certificate-check, rdf-canonicalization, inconsistency, countermodels, write-gate, entailment-decision, rdf-xml, differential-testing, kernel-check, trust-manifest, certified-memory, policy-decisions, mcp-server, distribution, sparql-entailment, assurance-pack, shacl12-core, shacl12-conditional]
 ---
 # Decisions
 
@@ -3381,6 +3381,33 @@ A shape keeps a severity and messages for each component in a list beside the co
 
 - motivated_by:: [[decisions#Unsupported shapes are refused, not ignored]] {weight: primary}
 - introduced_by:: [[changes#add-shacl12-core]]
+
+## A condition is a negative reference
+
+A pair of a node and a shape is violated only when every `sh:condition` of the shape conforms at the node, so more conformance of a condition gives more violations: the edge is negative, as for `sh:not`.
+
+**Context.** `sh:condition` guards all constraints of a shape and is read at the focus node, also for a property shape.
+
+**Decision.** Conditions are a field of the shape, not a component; `violOp` reads them from its negative argument, and `depsX` and the stratification include them. The reader adds the node shapes of a class condition's superclasses. Rejected: rewriting to `sh:or ( [ sh:not c ] S )`, since results would come from the `sh:or` and conditions produce none.
+
+**Consequences.** A cycle through a condition is not stratified and can leave a node undetermined.
+
+- motivated_by:: [[constraints#Approximation fixpoint theory for recursive SHACL]] {weight: primary}
+- introduced_by:: [[changes#add-shacl12-conditional-shapes]]
+
+## Targets by shape are read off the typing
+
+The nodes selected by `sh:targetWhere` are read from the finished typing, which adds no reference edge. A node whose selection is undetermined is not skipped: it is listed as undetermined unless it conforms anyway.
+
+**Context.** Whether a node is a focus node does not change whether it conforms, although SHACL 1.2 calls such a loop recursive.
+
+**Decision.** `SchemaConforms` asks of every node that may be a focus node that it conforms (`MayFocus`); results are given for those that certainly are one (`Focus`). `validateSchema_undetermined` states the listed pairs accordingly. A key (`sh:uniqueValuesFor`) beside `sh:targetWhere` is refused, since its target set would depend on the typing. Rejected: treating undetermined as not selected, which would skip a check silently.
+
+**Consequences.** A selecting shape is typed at every subject and object of the data graph.
+
+- motivated_by:: [[decisions#Undetermined is a third outcome, not a violation]] {weight: primary}
+- motivated_by:: [[decisions#Unsupported shapes are refused, not ignored]] {weight: secondary}
+- introduced_by:: [[changes#add-shacl12-conditional-shapes]]
 
 ## User finders run without effects
 

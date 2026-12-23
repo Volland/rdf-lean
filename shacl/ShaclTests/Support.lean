@@ -24,7 +24,7 @@ private def refused (src what : String) : Bool :=
 
 /-- The shapes with a target of their own: every other shape has only the `sh:shape` one. -/
 private def targeted (ss : List Shape) : List Shape :=
-  ss.filter fun s => s.targets.any (·.stated)
+  ss.filter fun s => s.targets.any (·.stated) || !s.wheres.isEmpty
 
 /-- Both readers read the shapes graph, as `n` shapes with targets. -/
 private def read (src : String) (n : Nat) : Bool :=
@@ -57,7 +57,6 @@ private def shape (body : String) : String := "ex:S a sh:NodeShape ; sh:targetNo
   "shacl#severty> on a reifier of its <http://www.w3.org/ns/shacl#minCount>"
 
 -- @tg: verifies:: [[openspec:shacl-core#Unsupported shapes are input errors#Unknown targets and entailment are refused]] {level: unit}
-#guard refused "ex:S sh:targetWhere [ sh:class ex:C ] ; sh:nodeKind sh:IRI ." "shacl#targetWhere>"
 #guard refused "ex:S sh:target [ sh:select \"SELECT ?this WHERE { ?this ?p ?o }\" ] ." "shacl#target>"
 #guard refused (shape "sh:nodeKind sh:IRI . <http://example.org/> sh:entailment <http://www.w3.org/ns/entailment/RDFS> .")
   "shacl#entailment>"

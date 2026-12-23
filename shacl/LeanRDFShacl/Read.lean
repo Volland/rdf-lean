@@ -304,6 +304,18 @@ private def propertiesByClass : List (Term × IRI) :=
     comps := comps.push (lc <| .uniqueValuesFor props targets, [(sh.uniqueValuesFor, v)])
   for v in o sh.hasValue do comps := comps.push (lc <| .hasValue v, [(sh.hasValue, v)])
   for l in o sh.in do comps := comps.push (lc <| .test (.in_ (← listOf X l)), [(sh.in, l)])
+  -- @tg: implements:: [[openspec:shacl12-conditional#Conditional shapes]]
+  -- a condition that is a class includes the node shapes of its superclasses
+  let isClass (c : Term) := isA X c rdfs.Class || isA X c sh.ShapeClass
+  let isShapeClass (c : Term) := (isA X c rdfs.Class && isA X c sh.NodeShape) || isA X c sh.ShapeClass
+  let conditions ← (uniqF ((o sh.condition).flatMap fun c =>
+    (reach (fun d => if isClass d then objsX X d rdfs.subClassOf else []) (2 * G.size + 2) [c] []).filter
+      fun d => d == c || isShapeClass d)).mapM sub
+  -- @tg: implements:: [[openspec:shacl12-conditional#Keys and selected targets]]
+  let wheres ← (o sh.targetWhere).mapM sub
+  unless deactivated || (o sh.targetWhere).isEmpty || (o sh.uniqueValuesFor).isEmpty do
+    throw s!"{n.toNTriples} has {(Term.iri sh.targetWhere).toNTriples} and \
+      {(Term.iri sh.uniqueValuesFor).toNTriples}; a key over selected targets is not supported"
   let severity := (o sh.severity).head?.getD (.iri sh.Violation)
   let messages := o sh.message
   -- @tg: implements:: [[openspec:shacl12-core#Settings per constraint]]
@@ -316,7 +328,8 @@ private def propertiesByClass : List (Term × IRI) :=
     let own := of sh.message
     return ({ severity := severities.head?.getD severity,
               messages := if own.isEmpty then messages else own } : Setting)
-  return ⟨n, path, targets, comps.toList.map (·.1), deactivated, severity, messages, settings⟩
+  return ⟨n, path, targets, comps.toList.map (·.1), deactivated, severity, messages, settings,
+    conditions, wheres⟩
 
 
 /-- A component whose references are tree shapes. -/
@@ -340,14 +353,18 @@ def RComp.toComponent : RComp Shape → Component
   if stack.contains n then throw s!"recursive shape: {n.toNTriples} refers to itself"
   let raw ← readRaw X n
   let comps ← raw.comps.mapM fun c => RComp.toComponent <$> c.mapM (readShape (n :: stack))
+  let conditions ← raw.conditions.mapM (readShape (n :: stack))
+  let wheres ← raw.wheres.mapM (readShape (n :: stack))
   return .mk n raw.path raw.targets comps raw.deactivated raw.severity raw.messages raw.settings
+    conditions wheres
 
 end
 
 /-- The shape nodes of a shapes graph that are read without a reference: first those with
 targets, explicit or implicit, then every other shape, which the data may name (`sh:shape`). -/
 private def shapeRoots {G : Graph} (X : GIdx G) : List Term :=
-  let withTargets := [sh.targetNode, sh.targetClass, sh.targetSubjectsOf, sh.targetObjectsOf].flatMap
+  let withTargets := [sh.targetNode, sh.targetClass, sh.targetSubjectsOf, sh.targetObjectsOf,
+    sh.targetWhere].flatMap
     fun p => (X.byPred.get.getD (.iri p) []).map (·.s)
   let implicit := ((X.byPred.get.getD (.iri rdf.type) []).filter fun t =>
       ((t.o == .iri sh.NodeShape || t.o == .iri sh.PropertyShape) && isA X t.s rdfs.Class)
@@ -373,16 +390,15 @@ ill-formed shape is an error, as for `readShapes`. -/
     let k := raws.size
     if h : k < nodes.size then
       let raw ← readRaw X nodes[k]
-      for c in raw.comps do
-        for t in c.targets do
-          unless index.contains t do
-            index := index.insert t nodes.size
-            nodes := nodes.push t
+      for t in raw.comps.flatMap (·.targets) ++ raw.conditions ++ raw.wheres do
+        unless index.contains t do
+          index := index.insert t nodes.size
+          nodes := nodes.push t
       raws := raws.push raw
     else break
   let σ : Schema := ⟨raws.map fun raw => ⟨raw.id, raw.path, raw.targets,
     raw.comps.map (RComp.map (index.getD · 0)), raw.deactivated, raw.severity, raw.messages,
-    raw.settings⟩⟩
+    raw.settings, raw.conditions.map (index.getD · 0), raw.wheres.map (index.getD · 0)⟩⟩
   checkSeverities σ
   return σ
 

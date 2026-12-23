@@ -485,11 +485,14 @@ theorem localResults_own {k : Ctx} {c : LocalComp} {x : Term} {r : Result}
 
 mutual
 theorem results_nil : ∀ (s : Shape) (x : Term), results X s x = [] ↔ Conforms G s x
-  | .mk id path tg comps deact sev msgs sets, x => by
+  | .mk id path tg comps deact sev msgs sets conds wheres, x => by
     rw [results, Conforms]
     cases deact
-    · simp only [Bool.false_eq_true, ↓reduceIte, false_or]
-      exact compsResults_nil ⟨id, path, sev, msgs⟩ comps sets x
+    · simp only [Bool.false_eq_true, ↓reduceIte, false_or, ← allOk_iff conds x]
+      cases allOk X conds x
+      · simp
+      · simp only [↓reduceIte, true_implies]
+        exact compsResults_nil ⟨id, path, sev, msgs⟩ comps sets x
     · simp
 theorem compsResults_nil (k : Ctx) : ∀ (cs : List Component) (sets : List Setting) (x : Term),
     compsResults X k cs sets x = [] ↔ CompsHold G k.path cs x
@@ -566,8 +569,22 @@ end
 
 /-! ## The report -/
 
+theorem someOk_exists (ss : List Shape) (v : Term) :
+    someOk X ss v = true ↔ ∃ s ∈ ss, Conforms G s v := by
+  rw [someOk_iff]
+  induction ss with
+  | nil => simp [SomeConforms]
+  | cons s ss ih => simp [SomeConforms, ih]
+
 theorem mem_focusNodes {s : Shape} {x : Term} : x ∈ focusNodes X s ↔ IsFocus G s x := by
-  simp only [focusNodes, uniqF_eq, mem_uniq, List.mem_flatMap, mem_targetNodes, IsFocus]
+  simp only [focusNodes, uniqF_eq, mem_uniq, List.mem_append, List.mem_flatMap, mem_targetNodes,
+    IsFocus]
+  refine or_congr Iff.rfl ?_
+  cases h : s.wheres with
+  | nil => simp
+  | cons w ws =>
+    simp only [List.isEmpty_cons, Bool.false_eq_true, ↓reduceIte, List.mem_filter, mem_uniq,
+      someOk_exists]
 
 end
 
@@ -621,12 +638,15 @@ private theorem own {k : Ctx} {P : Shape} {c : Component} {x : Term} {r : Result
 
 mutual
 theorem results_sound : ∀ (s : Shape) (x : Term) (r : Result), r ∈ results X s x → Violation G r
-  | .mk id path tg comps deact sev msgs sets, x, r, h => by
+  | .mk id path tg comps deact sev msgs sets conds wheres, x, r, h => by
     rw [results] at h
     split at h
     · exact absurd h List.not_mem_nil
-    · exact compsResults_sound ⟨id, path, sev, msgs⟩ (.mk id path tg comps deact sev msgs sets) rfl rfl
-        comps (fun _ hc => hc) sets x r h
+    · split at h
+      · exact compsResults_sound ⟨id, path, sev, msgs⟩
+          (.mk id path tg comps deact sev msgs sets conds wheres) rfl rfl
+          comps (fun _ hc => hc) sets x r h
+      · exact absurd h List.not_mem_nil
 theorem compsResults_sound (k : Ctx) (P : Shape) (hid : P.id = k.id) (hpath : P.path = k.path) :
     ∀ (cs : List Component), (∀ c ∈ cs, c ∈ P.comps) → ∀ (sets : List Setting) (x : Term)
       (r : Result), r ∈ compsResults X k cs sets x → Violation G r

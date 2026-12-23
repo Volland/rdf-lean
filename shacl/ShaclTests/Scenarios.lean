@@ -51,7 +51,7 @@ private def friendShapes : Graph := ttl
 private def students : Graph := ttl "ex:a a ex:Student . ex:Student rdfs:subClassOf ex:Person ."
 
 private def personClass : Shape :=
-  .mk (ex "S") none [.node (ex "a")] [.loc (.class_ [ex "Person"])] false (.iri sh.Violation) [] []
+  .mk (ex "S") none [.node (ex "a")] [.loc (.class_ [ex "Person"])] false (.iri sh.Violation) [] [] [] []
 
 -- @tg: verifies:: [[openspec:shacl-core#SHACL Core semantics#Class membership follows subClassOf]] {level: unit}
 /-- `ex:a` is a SHACL instance of `ex:Person` through `rdfs:subClassOf`, so it conforms. -/

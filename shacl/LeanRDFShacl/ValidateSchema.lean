@@ -81,7 +81,8 @@ def RShape.ctx (r : RShape) : Ctx := ⟨r.id, r.path, r.severity, r.messages⟩
 `violOp`. -/
 def violB (σ : Schema) (pB nB : Term → Nat → Bool) (x : Term) (i : Nat) : Bool :=
   let r := σ.get i
-  !r.deactivated && r.comps.any fun c => !(compResultsR X r.ctx pB nB c x).isEmpty
+  !r.deactivated && r.conditions.all (nB x) &&
+    r.comps.any fun c => !(compResultsR X r.ctx pB nB c x).isEmpty
 
 end
 
@@ -141,7 +142,8 @@ def nodeTargets : List Term :=
 def constants : List Term := σ.shapes.toList.flatMap fun r => (r.path.map Path.constants).getD []
 
 /-- A bound on the indices: past every shape and every reference. -/
-def bound : Nat := σ.size + 1 + (σ.refs.map (·.2.1)).foldr max 0
+def bound : Nat :=
+  σ.size + 1 + (σ.refs.map (·.2.1) ++ σ.shapes.toList.flatMap (·.wheres)).foldr max 0
 
 end Schema
 
@@ -168,7 +170,8 @@ def readNodes (path : Option Path) : RComponent → Term → List Term
 node the component reads it at. -/
 def depsX (p : Term × Nat) : List (Term × Nat) :=
   let r := σ.get p.2
-  r.comps.flatMap fun c => (readNodes X r.path c p.1).flatMap fun v => (c.refs.map (·.1)).map (v, ·)
+  (r.comps.flatMap fun c => (readNodes X r.path c p.1).flatMap fun v => (c.refs.map (·.1)).map (v, ·))
+    ++ r.conditions.map (p.1, ·)
 
 /-- The pairs reached from `seeds` through `depsX`: the pairs the computation covers. -/
 def universeX (seeds : List (Term × Nat)) : List (Term × Nat) :=
@@ -193,6 +196,36 @@ def focusNodesR (r : RShape) : List Term := uniqF (r.targets.flatMap (targetNode
 /-- The focus pairs of the schema. -/
 def fociX : List (Term × Nat) :=
   (List.range σ.size).flatMap fun i => (focusNodesR X (σ.get i)).map (·, i)
+
+/-! ## Selected focus nodes -/
+
+/-- The pairs whose typing decides a selection: each node of the data graph with each selecting
+shape. -/
+def selectingX : List (Term × Nat) :=
+  (List.range σ.size).flatMap fun i =>
+    (σ.get i).wheres.flatMap fun w => (uniqF (nodeTerms G)).map (·, w)
+
+/-- The pairs a selecting shape may add to the focus pairs: each node of the data graph with
+each shape that has one. -/
+def selectableX : List (Term × Nat) :=
+  (List.range σ.size).flatMap fun i =>
+    if (σ.get i).wheres.isEmpty then [] else (uniqF (nodeTerms G)).map (·, i)
+
+/-- The pairs whose typings are computed: the targeted pairs, the pairs a selecting shape may
+add, and those of the selections. -/
+def seedsX : List (Term × Nat) := fociX X σ ++ selectableX σ (G := G) ++ selectingX σ (G := G)
+
+/-- A node conforms to a selecting shape of `i`, `p` being the possible violations: it is
+certainly selected. -/
+def selectedB (p : BSet) (x : Term) (i : Nat) : Bool := (σ.get i).wheres.any fun w => !p.mem x w
+
+/-- The focus pairs: the targeted ones, and those a selecting shape may select, `c` being the
+certain violations. -/
+def candidatesX (c : BSet) : List (Term × Nat) :=
+  let foci := fociX X σ
+  let targeted := Std.HashSet.ofList foci
+  foci ++ (selectableX σ (G := G)).filter fun (x, i) =>
+    !targeted.contains (x, i) && (σ.get i).wheres.any fun w => !c.mem x w
 
 /-! ## Results -/
 
@@ -228,15 +261,17 @@ structure SchemaReport where
 /-- Validate the data graph against a schema, with the indexes of the graph built once. -/
 def validateSchema (G : Graph) (σ : Schema) : SchemaReport :=
   let X := GIdx.build G
-  let foci := fociX X σ
-  let U := universeX X σ foci
+  let U := universeX X σ (seedsX X σ)
   let c := certainB X σ U
   let p := stableB X σ U c
   let fuel := U.length + 1
-  { conforms := foci.all fun (x, i) => !c.mem x i && !p.mem x i
-    results := foci.flatMap fun (x, i) =>
-      if c.mem x i then resultsR X σ c.mem p.mem fuel [(x, i)] x i else []
-    undetermined := foci.filter fun (x, i) => !c.mem x i && p.mem x i }
+  let pairs := candidatesX X σ c
+  let targeted := Std.HashSet.ofList (fociX X σ)
+  let sure := fun (x, i) => targeted.contains (x, i) || selectedB σ p x i
+  { conforms := pairs.all fun (x, i) => !c.mem x i && !p.mem x i
+    results := pairs.flatMap fun (x, i) =>
+      if sure (x, i) && c.mem x i then resultsR X σ c.mem p.mem fuel [(x, i)] x i else []
+    undetermined := pairs.filter fun (x, i) => (c.mem x i || p.mem x i) && !(sure (x, i) && c.mem x i) }
 
 /-- The typing of a pair, computed (`typingB_eq`). -/
 def typingB (G : Graph) (σ : Schema) (x : Term) (i : Nat) : Truth3 :=

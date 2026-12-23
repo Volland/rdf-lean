@@ -55,6 +55,7 @@ import LeanRDFShacl
 #guard_msgs in
 #print axioms LeanRDF.Shacl.typingB_eq
 
+-- @tg: verifies:: [[openspec:shacl12-conditional#Conditional validation theorems#Conditional theorems are axiom-clean]] {level: unit}
 /-- info: 'LeanRDF.Shacl.validateSchema_conforms' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms LeanRDF.Shacl.validateSchema_conforms

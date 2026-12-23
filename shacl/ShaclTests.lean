@@ -7,3 +7,4 @@ import ShaclTests.W3C
 import ShaclTests.Module
 import ShaclTests.Recursion
 import ShaclTests.Shacl12
+import ShaclTests.Conditional

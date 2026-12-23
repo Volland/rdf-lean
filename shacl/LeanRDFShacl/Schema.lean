@@ -53,12 +53,17 @@ structure RShapeOf (ρ : Type) where
   severity : Term
   messages : List Term
   settings : List Setting
+  /-- The `sh:condition` shapes: the components are checked when the focus node conforms to
+  all of them. -/
+  conditions : List ρ
+  /-- The `sh:targetWhere` shapes: the nodes that conform to one of them are focus nodes. -/
+  wheres : List ρ
 
 /-- A shape of a schema. -/
 abbrev RShape := RShapeOf Nat
 
 instance {ρ : Type} : Inhabited (RShapeOf ρ) :=
-  ⟨⟨.iri default, none, [], [], false, .iri sh.Violation, [], []⟩⟩
+  ⟨⟨.iri default, none, [], [], false, .iri sh.Violation, [], [], [], []⟩⟩
 
 /-- Shapes numbered by their position, with references held as indices. -/
 structure Schema where
@@ -143,6 +148,15 @@ theorem get_of_ge {i : Nat} (h : σ.size ≤ i) : σ.get i = default := by
 theorem comps_of_ge {i : Nat} (h : σ.size ≤ i) : (σ.get i).comps = [] := by
   rw [get_of_ge σ h]; rfl
 
+theorem conditions_of_ge {i : Nat} (h : σ.size ≤ i) : (σ.get i).conditions = [] := by
+  rw [get_of_ge σ h]; rfl
+
+theorem lt_of_mem_conditions {i j : Nat} (h : j ∈ (σ.get i).conditions) : i < σ.size := by
+  apply Classical.byContradiction
+  intro hn
+  rw [conditions_of_ge σ (Nat.le_of_not_lt hn)] at h
+  exact absurd h List.not_mem_nil
+
 theorem lt_of_mem_comps {i : Nat} {c : RComponent} (h : c ∈ (σ.get i).comps) : i < σ.size := by
   apply Classical.byContradiction
   intro hn
@@ -158,11 +172,15 @@ abbrev FlatAcc := List (RShape × Shape)
 
 mutual
 /-- Number a tree shape after its subshapes: the extended list of shapes, each with the tree
-it stands for, and the index of the shape. Only a shape read with `top` keeps its targets. -/
+it stands for, and the index of the shape. Only a shape read with `top` keeps its targets and
+selecting shapes. -/
 def flatShape (top : Bool) (acc : FlatAcc) : Shape → FlatAcc × Nat
-  | s@(.mk id path tg comps deact sev msgs sets) =>
+  | s@(.mk id path tg comps deact sev msgs sets conds wheres) =>
     let r := flatComps acc comps
-    (r.1 ++ [(⟨id, path, if top then tg else [], r.2, deact, sev, msgs, sets⟩, s)], r.1.length)
+    let c := flatList r.1 conds
+    let w := if top then flatList c.1 wheres else (c.1, [])
+    (w.1 ++ [(⟨id, path, if top then tg else [], r.2, deact, sev, msgs, sets, c.2, w.2⟩, s)],
+      w.1.length)
 def flatComps (acc : FlatAcc) : List Component → FlatAcc × List RComponent
   | [] => (acc, [])
   | c :: cs =>
@@ -218,12 +236,13 @@ noncomputable def idx (S : List Shape) (s : Shape) : Nat := (subshapes S).findId
 
 mutual
 /-- Index `k` of `σ` stands for the tree `s`: the same node, path, flag, severity, messages and
-components, with each reference an index standing for the referenced tree. Targets are not
-compared. -/
+components and conditions, with each reference an index standing for the referenced tree.
+Targets and selecting shapes are not compared. -/
 def Rep (σ : Schema) (k : Nat) : Shape → Prop
-  | .mk id path _ comps deact sev msgs _ =>
+  | .mk id path _ comps deact sev msgs _ conds _ =>
     k < σ.size ∧ (σ.get k).id = id ∧ (σ.get k).path = path ∧ (σ.get k).deactivated = deact ∧
-      (σ.get k).severity = sev ∧ (σ.get k).messages = msgs ∧ CompsRep σ (σ.get k).comps comps
+      (σ.get k).severity = sev ∧ (σ.get k).messages = msgs ∧ CompsRep σ (σ.get k).comps comps ∧
+      ListRep σ (σ.get k).conditions conds
 def CompsRep (σ : Schema) : List RComponent → List Component → Prop
   | [], [] => True
   | rc :: rcs, c :: cs => CompRep σ rc c ∧ CompsRep σ rcs cs
@@ -317,16 +336,22 @@ variable (σ : Schema)
 -- @tg: implements:: [[openspec:shacl-core#Shape reference polarity]]
 /-- The reference edges of a schema, one per occurrence: from shape, to shape, polarity. -/
 def refs : List (Nat × Nat × Polarity) :=
-  (List.range σ.size).flatMap fun i => ((σ.get i).comps.flatMap RComp.refs).map fun (j, p) => (i, j, p)
+  (List.range σ.size).flatMap fun i =>
+    ((σ.get i).comps.flatMap RComp.refs ++ (σ.get i).conditions.map (·, Polarity.neg)).map
+      fun (j, p) => (i, j, p)
 
 theorem mem_refs {i j : Nat} {p : Polarity} :
-    (i, j, p) ∈ σ.refs ↔ ∃ c ∈ (σ.get i).comps, (j, p) ∈ c.refs := by
-  simp only [refs, List.mem_flatMap, List.mem_range, List.mem_map, Prod.mk.injEq]
+    (i, j, p) ∈ σ.refs ↔
+      (∃ c ∈ (σ.get i).comps, (j, p) ∈ c.refs) ∨ (j ∈ (σ.get i).conditions ∧ p = .neg) := by
+  simp only [refs, List.mem_flatMap, List.mem_range, List.mem_map, List.mem_append, Prod.mk.injEq]
   constructor
   · rintro ⟨i', -, ⟨j', p'⟩, hm, rfl, rfl, rfl⟩
-    exact hm
-  · rintro ⟨c, hc, hr⟩
-    exact ⟨i, σ.lt_of_mem_comps hc, (j, p), ⟨c, hc, hr⟩, rfl, rfl, rfl⟩
+    rcases hm with ⟨c, hc, hr⟩ | ⟨k, hk, e⟩
+    · exact .inl ⟨c, hc, hr⟩
+    · cases e; exact .inr ⟨hk, rfl⟩
+  · rintro (⟨c, hc, hr⟩ | ⟨hj, rfl⟩)
+    · exact ⟨i, σ.lt_of_mem_comps hc, (j, p), .inl ⟨c, hc, hr⟩, rfl, rfl, rfl⟩
+    · exact ⟨i, σ.lt_of_mem_conditions hj, (j, .neg), .inr ⟨j, hj, rfl⟩, rfl, rfl, rfl⟩
 
 /-- An edge read positively (positive or mixed). -/
 def PosEdge (i j : Nat) : Prop := (i, j, .pos) ∈ σ.refs ∨ (i, j, .mixed) ∈ σ.refs

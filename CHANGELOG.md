@@ -7,6 +7,7 @@ Notable changes to LeanRDF, newest first. Each release is tagged `vX.Y.Z`; the m
 ### Added
 
 - **SHACL 1.2 Core components** (`add-shacl12-core`): reifier shapes and required reification, `sh:TripleTerm`, unions of classes, datatypes and node kinds, path-valued property pairs and `sh:subsetOf`, `sh:someValue`, `sh:rootClass`, the list components, `sh:uniqueValuesFor`, `sh:closed sh:ByTypes`, constant `sh:values` and `sh:defaultValue`, `sh:shape` targets and `sh:ShapeClass`, and severity, message and deactivation per constraint. `schemaConforms_conservative` proves conformance of SHACL 1.0 shapes unchanged. `examples/claim-provenance/`.
+- **Conditional shapes and targets by shape** (`add-shacl12-conditional-shapes`): `sh:condition` and `sh:targetWhere`, under recursion too. Both were refused before. The statement of `validateSchema_undetermined` now covers nodes whose selection by `sh:targetWhere` is undetermined; for schemas without it, it says what it said.
 
 ### Changed
 

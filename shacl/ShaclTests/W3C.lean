@@ -29,7 +29,7 @@ def core : Suite := ⟨"Core", "ShaclTests/data/core", "ShaclTests/data/skip.txt
 /-- The SHACL 1.2 Core tests at the commit `data/core12/SOURCE` names. `pending` marks what
 `add-shacl12-core` has not landed yet. -/
 def core12 : Suite := ⟨"1.2 Core", "ShaclTests/data/core12", "ShaclTests/data/skip12.txt",
-  ["condition", "target-where", "at-risk", "severity-default", "pending"]⟩
+  ["at-risk", "severity-default", "pending"]⟩
 
 def mf (n : String) : IRI := ⟨"http://www.w3.org/2001/sw/DataAccess/tests/test-manifest#" ++ n⟩
 def sht (n : String) : IRI := ⟨"http://www.w3.org/ns/shacl-test#" ++ n⟩

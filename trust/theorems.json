@@ -724,7 +724,7 @@
     {
       "name": "LeanRDF.Shacl.schemaConforms_conservative",
       "package": "leanrdf-shacl",
-      "claim": "For a SHACL 1.0 schema on data without sh:shape or base directions, conformance is what it was before the SHACL 1.2 components.",
+      "claim": "For a SHACL 1.0 schema, without conditions or selecting shapes, on data without sh:shape or base directions, conformance is what it was before the SHACL 1.2 features.",
       "requirement": "openspec:shacl12-core#Theorems keep their statements"
     },
     {

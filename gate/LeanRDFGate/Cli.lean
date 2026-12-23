@@ -213,7 +213,7 @@ def run (args : List String) : IO (UInt32 × String) := do
   let c := checks i
   let consistency := consistencyOf i c
   let summary :=
-    s!"LeanRDF gate: {i.delta.added.length} added ({i.delta.derived.length} derived), {i.delta.remove.length} removed; post-state {i.post.size} triples, {(i.schema.shapes.filter (·.targets.any (·.stated))).size} shapes, policy {i.policy.name}"
+    s!"LeanRDF gate: {i.delta.added.length} added ({i.delta.derived.length} derived), {i.delta.remove.length} removed; post-state {i.post.size} triples, {(i.schema.shapes.filter (fun r => r.targets.any (·.stated) || !r.wheres.isEmpty)).size} shapes, policy {i.policy.name}"
   match admit i with
   | .ok rs =>
     let lines := rs.map Record.toJsonLine

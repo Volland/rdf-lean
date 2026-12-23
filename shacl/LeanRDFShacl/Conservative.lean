@@ -42,7 +42,8 @@ def RComp.Is10 : RComponent → Prop
 
 /-- A schema of SHACL 1.0: its components, and no path with a constant. -/
 def Schema.Is10 (σ : Schema) : Prop :=
-  ∀ i, (∀ c ∈ (σ.get i).comps, c.Is10) ∧ ∀ p, (σ.get i).path = some p → p.constants = [] ∧
+  ∀ i, (σ.get i).conditions = [] ∧ (σ.get i).wheres = [] ∧ (∀ c ∈ (σ.get i).comps, c.Is10) ∧
+    ∀ p, (σ.get i).path = some p → p.constants = [] ∧
     ∀ q e d, p ≠ .extended q e d
 
 /-- Data SHACL 1.0 reads the same way: no `sh:shape` triple and no base direction. -/
@@ -232,8 +233,11 @@ private theorem comp10 (hd : Data10 G) {path : Option Path}
 private theorem violOp10_eq (hd : Data10 G) {σ : Schema} (hσ : σ.Is10) (V W : Assign) :
     violOp G σ V W = violOp10 G σ V W := by
   funext x i
-  refine propext (and_congr_right fun _ => exists_congr fun c => and_congr_right fun hc => ?_)
-  exact not_congr (comp10 hd (fun p h => ((hσ i).2 p h).2) ((hσ i).1 c hc) _ _ x)
+  refine propext (and_congr_right fun _ => ?_)
+  rw [(hσ i).1]
+  refine (and_iff_right fun _ h => absurd h List.not_mem_nil).trans
+    (exists_congr fun c => and_congr_right fun hc => ?_)
+  exact not_congr (comp10 hd (fun p h => ((hσ i).2.2.2 p h).2) ((hσ i).2.2.1 c hc) _ _ x)
 
 -- @tg: implements:: [[openspec:shacl12-core#Theorems keep their statements]] {note: "schemaConforms_conservative"}
 /-- For a SHACL 1.0 schema on data that uses nothing of SHACL 1.2, conformance is what it was. -/
@@ -248,8 +252,13 @@ theorem schemaConforms_conservative {σ : Schema} (hσ : σ.Is10) (hd : Data10 G
   have hpos : possible G σ = lfp (fun V => violOp10 G σ V (certain10 G σ)) := by
     show lfp (fun V => violOp G σ V (certain G σ)) = _
     rw [op, hcert]
-  have focus : ∀ i x, IsFocusR G (σ.get i) x ↔ ∃ tg ∈ (σ.get i).targets, TargetHolds10 G tg x := by
+  have focus : ∀ i x, MayFocus G σ i x ↔ ∃ tg ∈ (σ.get i).targets, TargetHolds10 G tg x := by
     intro i x
+    have selected : MayFocus G σ i x ↔ IsFocusR G (σ.get i) x := by
+      unfold MayFocus
+      rw [(hσ i).2.1]
+      exact or_iff_left fun ⟨_, _, h, _⟩ => absurd h List.not_mem_nil
+    rw [selected]
     refine exists_congr fun tg => and_congr_right fun _ => ?_
     cases tg with
     | explicit s => exact iff_of_false (hd.noShape x s) id

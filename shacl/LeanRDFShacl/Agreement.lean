@@ -85,15 +85,19 @@ abbrev C2 (G : Graph) (σ : Schema) : Term → Nat → Prop := fun v j => ¬ pos
 mutual
 theorem rep_good : ∀ (s : Shape) (k : Nat), Rep σ k s →
     ∀ x, (certain G σ x k ↔ ¬ Conforms G s x) ∧ (possible G σ x k ↔ ¬ Conforms G s x)
-  | .mk id path tg comps deact sev msgs sets, k, h, x => by
-    obtain ⟨-, -, hp, hd, -, -, hc⟩ := h
+  | .mk id path tg comps deact sev msgs sets conds wheres, k, h, x => by
+    obtain ⟨-, -, hp, hd, -, -, hc, hg⟩ := h
     have hcs := compsRep_good comps _ hc path x
+    have hl := listRep_good conds _ hg
+    have g1 : (∀ j ∈ (σ.get k).conditions, ¬ possible G σ x j) ↔ AllConform G conds x :=
+      (agree_all hl.2 x).symm
+    have g2 : (∀ j ∈ (σ.get k).conditions, ¬ certain G σ x j) ↔ AllConform G conds x :=
+      (agree_all hl.1 x).symm
     rw [certain_iff, possible_iff]
-    simp only [violOp, Conforms, hp, hd]
-    rw [hcs.1]
+    simp only [violOp, Conforms, hp, hd, g1, g2]
     constructor
-    · cases deact <;> simp
-    · rw [← hcs.1, hcs.2]; cases deact <;> simp
+    · rw [hcs.1]; cases deact <;> simp
+    · rw [hcs.2]; cases deact <;> simp
 theorem compsRep_good : ∀ (cs : List Component) (rcs : List RComponent), CompsRep σ rcs cs →
     ∀ path x, (CompsHold G path cs x ↔ ∀ rc ∈ rcs, CompHoldsR G (C1 G σ) (C2 G σ) path rc x) ∧
       (CompsHold G path cs x ↔ ∀ rc ∈ rcs, CompHoldsR G (C2 G σ) (C1 G σ) path rc x)
@@ -201,11 +205,24 @@ theorem typing_of_rep {s : Shape} {k : Nat} (h : Rep σ k s) (x : Term) :
   rw [typing_conforms, typing_violates, g.1, g.2]
   exact ⟨by simp, Iff.rfl⟩
 
+/-- Indices standing for trees select a node when the trees do; the typing of a tree is
+two-valued, so none is undetermined. -/
+theorem listRep_selects : ∀ (js : List Nat) (ss : List Shape), ListRep σ js ss → ∀ x,
+    ((∃ j ∈ js, Typing G σ x j ≠ .violates) ↔ ∃ s ∈ ss, Conforms G s x)
+  | [], [], _, _ => by simp
+  | j :: js, s :: ss, h, x => by
+    have g := rep_good (G := G) s j h.1 x
+    have : Typing G σ x j ≠ .violates ↔ Conforms G s x := by
+      rw [Ne, typing_violates, g.1, Classical.not_not]
+    simp only [List.mem_cons, exists_eq_or_imp, this, listRep_selects js ss h.2 x]
+  | [], _ :: _, h, _ => h.elim
+  | _ :: _, [], h, _ => h.elim
+
 /-- An index standing for a tree has the tree's node, path and components. -/
 theorem rep_comp {s : Shape} {k : Nat} (h : Rep σ k s) {rc : RComponent} (hrc : rc ∈ (σ.get k).comps) :
     (σ.get k).id = s.id ∧ (σ.get k).path = s.path ∧ ∃ c ∈ s.comps, CompRep σ rc c := by
-  obtain ⟨id, path, tg, comps, deact, sev, msgs, sets⟩ := s
-  obtain ⟨-, hi, hp, -, -, -, hc⟩ := h
+  obtain ⟨id, path, tg, comps, deact, sev, msgs, sets, conds, wheres⟩ := s
+  obtain ⟨-, hi, hp, -, -, -, hc, -⟩ := h
   refine ⟨hi, hp, ?_⟩
   clear hi hp
   revert hc
@@ -251,11 +268,11 @@ variable {σ σ' : Schema}
 
 mutual
 theorem rep_mono (hσ : Sub σ σ') : ∀ (s : Shape) (k : Nat), Rep σ k s → Rep σ' k s
-  | .mk id path tg comps deact sev msgs sets, k, h => by
-    obtain ⟨hk, h1, h2, h3, h4, h5, h6⟩ := h
+  | .mk id path tg comps deact sev msgs sets conds wheres, k, h => by
+    obtain ⟨hk, h1, h2, h3, h4, h5, h6, h7⟩ := h
     obtain ⟨hk', hg⟩ := hσ k hk
     simp only [Rep, hg]
-    exact ⟨hk', h1, h2, h3, h4, h5, compsRep_mono hσ comps _ h6⟩
+    exact ⟨hk', h1, h2, h3, h4, h5, compsRep_mono hσ comps _ h6, listRep_mono hσ conds _ h7⟩
 theorem compsRep_mono (hσ : Sub σ σ') : ∀ (cs : List Component) (rcs : List RComponent),
     CompsRep σ rcs cs → CompsRep σ' rcs cs
   | [], [], _ => trivial
@@ -300,23 +317,27 @@ end
 /-- Every numbered shape stands for its tree. -/
 def FlatInv (acc : FlatAcc) : Prop := ∀ k p, acc[k]? = some p → Rep acc.schema k p.2
 
+/-- A numbered shape that is no root: no target and no selecting shape. -/
+def Bare (p : RShape × Shape) : Prop := p.1.targets = [] ∧ p.1.wheres = []
+
 /-- What numbering a shape gives. -/
 def SpecShape (top : Bool) (acc : FlatAcc) (s : Shape) (r : FlatAcc × Nat) : Prop :=
   (∃ l, r.1 = acc ++ l) ∧ FlatInv r.1 ∧
-    (∃ R : RShape, r.1[r.2]? = some (R, s) ∧ R.targets = if top then s.targets else []) ∧
-    (∀ k p, acc.length ≤ k → r.1[k]? = some p → k ≠ r.2 → p.1.targets = [])
+    (∃ R : RShape, r.1[r.2]? = some (R, s) ∧ R.targets = (if top then s.targets else []) ∧
+      if top then ListRep r.1.schema R.wheres s.wheres else R.wheres = []) ∧
+    (∀ k p, acc.length ≤ k → r.1[k]? = some p → k ≠ r.2 → Bare p)
 
 /-- What numbering components or a list of shapes gives. -/
 def SpecRest {β : Type} (acc : FlatAcc) (P : Schema → β → Prop) (r : FlatAcc × β) : Prop :=
   (∃ l, r.1 = acc ++ l) ∧ FlatInv r.1 ∧ P r.1.schema r.2 ∧
-    (∀ k p, acc.length ≤ k → r.1[k]? = some p → p.1.targets = [])
+    (∀ k p, acc.length ≤ k → r.1[k]? = some p → Bare p)
 
 theorem SpecShape.rest {acc : FlatAcc} {s : Shape} {r : FlatAcc × Nat} (h : SpecShape false acc s r) :
     SpecRest acc (fun σ k => Rep σ k s) r := by
-  obtain ⟨he, hi, ⟨R, hR, ht⟩, hn⟩ := h
+  obtain ⟨he, hi, ⟨R, hR, ht, hw⟩, hn⟩ := h
   refine ⟨he, hi, hi _ _ hR, fun k p hk hp => ?_⟩
   by_cases hkr : k = r.2
-  · subst hkr; rw [hR] at hp; cases hp; simpa using ht
+  · subst hkr; rw [hR] at hp; cases hp; exact ⟨by simpa using ht, by simpa using hw⟩
   · exact hn k p hk hp hkr
 
 theorem SpecRest.chain {β γ : Type} {acc : FlatAcc} {P : Schema → β → Prop} {Q : Schema → γ → Prop}
@@ -344,35 +365,53 @@ theorem SpecRest.map {β γ : Type} {acc : FlatAcc} {P : Schema → β → Prop}
 mutual
 theorem flatShape_spec (top : Bool) : ∀ (s : Shape) (acc : FlatAcc), FlatInv acc →
     SpecShape top acc s (flatShape top acc s)
-  | .mk id path tg comps deact sev msgs sets, acc, hi => by
-    have h := flatComps_spec comps acc hi
-    obtain ⟨⟨l, hl⟩, hi1, hc, hn⟩ := h
+  | .mk id path tg comps deact sev msgs sets conds wheres, acc, hi => by
+    have h1 := flatComps_spec comps acc hi
+    have h2 := flatList_spec conds _ h1.2.1
+    have h12 := SpecRest.chain (fun b hs hb => compsRep_mono hs comps b hb) h1 h2
+    have h3 : SpecRest (flatList (flatComps acc comps).1 conds).1
+        (fun σ js => if top then ListRep σ js wheres else js = [])
+        (if top then flatList (flatList (flatComps acc comps).1 conds).1 wheres
+          else ((flatList (flatComps acc comps).1 conds).1, [])) := by
+      cases top
+      · exact SpecRest.same h2.2.1 rfl
+      · exact flatList_spec wheres _ h2.2.1
+    have h := SpecRest.chain
+      (fun b hs hb => ⟨compsRep_mono hs comps b.1 hb.1, listRep_mono hs conds b.2 hb.2⟩) h12 h3
     simp only [flatShape]
-    generalize flatComps acc comps = r at hl hi1 hc hn
-    have hsub := sub_append r.1 [(⟨id, path, if top then tg else [], r.2, deact, sev, msgs, sets⟩,
-      .mk id path tg comps deact sev msgs sets)]
-    refine ⟨⟨l ++ _, by rw [hl, List.append_assoc]⟩, fun k p hk => ?_,
-      ⟨⟨id, path, if top then tg else [], r.2, deact, sev, msgs, sets⟩, by simp, rfl⟩,
-      fun k p hk hkp hne => ?_⟩
-    · by_cases hk' : k < r.1.length
+    generalize flatComps acc comps = r at h ⊢
+    generalize flatList r.1 conds = cd at h ⊢
+    generalize (if top = true then flatList cd.1 wheres else (cd.1, [])) = w at h ⊢
+    obtain ⟨⟨l, hl⟩, hi1, ⟨⟨hc, hg⟩, hw⟩, hn⟩ := h
+    simp only at hl hi1 hc hg hw hn
+    let R : RShape := ⟨id, path, if top then tg else [], r.2, deact, sev, msgs, sets, cd.2, w.2⟩
+    let s : Shape := .mk id path tg comps deact sev msgs sets conds wheres
+    have hsub : Sub w.1.schema (w.1 ++ [(R, s)]).schema := sub_append _ _
+    have hwr : if top then ListRep (w.1 ++ [(R, s)]).schema R.wheres s.wheres else R.wheres = [] := by
+      cases top
+      · exact hw
+      · exact listRep_mono hsub wheres _ hw
+    refine ⟨⟨l ++ [(R, s)], by rw [hl, List.append_assoc]⟩, fun k p hk => ?_,
+      ⟨R, by simp [R, s], rfl, hwr⟩, fun k p hk hkp hne => ?_⟩
+    · by_cases hk' : k < w.1.length
       · rw [List.getElem?_append_left hk'] at hk
         exact rep_mono hsub _ _ (hi1 k p hk)
-      · have hk2 : k = r.1.length := by
+      · have hk2 : k = w.1.length := by
           have := (List.getElem?_eq_some_iff.1 hk).1; simp at this; omega
         subst hk2
         rw [List.getElem?_append_right (by omega)] at hk
         simp at hk; subst hk
-        have hget : (r.1 ++ [((⟨id, path, if top then tg else [], r.2, deact, sev, msgs, sets⟩ : RShape),
-            Shape.mk id path tg comps deact sev msgs sets)]).schema.get r.1.length =
-            (⟨id, path, if top then tg else [], r.2, deact, sev, msgs, sets⟩ : RShape) := by
+        have hget : (w.1 ++ [(R, s)]).schema.get w.1.length = R := by
           rw [FlatAcc.get_schema]; simp
-        unfold Rep
+        show Rep (w.1 ++ [(R, s)]).schema w.1.length s
+        unfold s Rep
         rw [hget, FlatAcc.size_schema]
-        exact ⟨by simp, rfl, rfl, rfl, rfl, rfl, compsRep_mono hsub comps _ hc⟩
-    · by_cases hk' : k < r.1.length
+        exact ⟨by simp, rfl, rfl, rfl, rfl, rfl, compsRep_mono hsub comps _ hc,
+          listRep_mono hsub conds _ hg⟩
+    · by_cases hk' : k < w.1.length
       · rw [List.getElem?_append_left hk'] at hkp
         exact hn k p hk hkp
-      · have := (List.getElem?_eq_some_iff.1 hkp).1; simp at this; omega
+      · have := (List.getElem?_eq_some_iff.1 hkp).1; simp at this; simp at hne; omega
 theorem flatComps_spec : ∀ (cs : List Component) (acc : FlatAcc), FlatInv acc →
     SpecRest acc (fun σ rcs => CompsRep σ rcs cs) (flatComps acc cs)
   | [], acc, hi => by simp only [flatComps]; exact SpecRest.same hi trivial
@@ -444,8 +483,9 @@ end
 roots have targets, and every root has its own. -/
 def FlatRoots (acc : FlatAcc) (D : List Shape) : Prop :=
   FlatInv acc ∧ (∀ (k : Nat) (p : RShape × Shape), acc[k]? = some p →
-      p.1.targets = [] ∨ (p.2 ∈ D ∧ p.1.targets = p.2.targets)) ∧
-    ∀ s ∈ D, ∃ (k : Nat) (R : RShape), acc[k]? = some (R, s) ∧ R.targets = s.targets
+      Bare p ∨ (p.2 ∈ D ∧ p.1.targets = p.2.targets ∧ ListRep acc.schema p.1.wheres p.2.wheres)) ∧
+    ∀ s ∈ D, ∃ (k : Nat) (R : RShape), acc[k]? = some (R, s) ∧ R.targets = s.targets ∧
+      ListRep acc.schema R.wheres s.wheres
 
 theorem flatRoots_foldl : ∀ (S : List Shape) (acc : FlatAcc) (D : List Shape), FlatRoots acc D →
     FlatRoots (S.foldl (fun acc s => (flatShape true acc s).1) acc) (D ++ S)
@@ -455,23 +495,24 @@ theorem flatRoots_foldl : ∀ (S : List Shape) (acc : FlatAcc) (D : List Shape),
     have := flatRoots_foldl S (flatShape true acc s).1 (D ++ [s]) ?_
     · simpa using this
     obtain ⟨hi, ht, hr⟩ := h
-    obtain ⟨⟨l, hl⟩, hi', ⟨R, hR, hRt⟩, hn⟩ := flatShape_spec true s acc hi
+    obtain ⟨⟨l, hl⟩, hi', ⟨R, hR, hRt, hRw⟩, hn⟩ := flatShape_spec true s acc hi
+    have hsub : Sub acc.schema (flatShape true acc s).1.schema := by rw [hl]; exact sub_append _ _
     refine ⟨hi', fun k p hk => ?_, fun s' hs' => ?_⟩
     · by_cases hk' : k < acc.length
       · rw [hl, List.getElem?_append_left hk'] at hk
-        rcases ht k p hk with h1 | ⟨h1, h2⟩
+        rcases ht k p hk with h1 | ⟨h1, h2, h3⟩
         · exact .inl h1
-        · exact .inr ⟨List.mem_append_left _ h1, h2⟩
+        · exact .inr ⟨List.mem_append_left _ h1, h2, listRep_mono hsub _ _ h3⟩
       · by_cases hkr : k = (flatShape true acc s).2
         · subst hkr; rw [hR] at hk; cases hk
-          exact .inr ⟨by simp, by simpa using hRt⟩
+          exact .inr ⟨by simp, by simpa using hRt, by simpa using hRw⟩
         · exact .inl (hn k p (by omega) hk hkr)
     · rcases List.mem_append.1 hs' with hs' | hs'
-      · obtain ⟨k, R', hk, hkt⟩ := hr s' hs'
-        refine ⟨k, R', ?_, hkt⟩
+      · obtain ⟨k, R', hk, hkt, hkw⟩ := hr s' hs'
+        refine ⟨k, R', ?_, hkt, listRep_mono hsub _ _ hkw⟩
         rw [hl, List.getElem?_append_left (List.getElem?_eq_some_iff.1 hk).1, hk]
       · rw [List.mem_singleton.1 hs']
-        exact ⟨_, R, hR, by simpa using hRt⟩
+        exact ⟨_, R, hR, by simpa using hRt, by simpa using hRw⟩
 
 theorem flatRoots_flatShapes (S : List Shape) : FlatRoots (flatShapes S) S := by
   have := flatRoots_foldl S [] [] ⟨fun k p h => by simp at h, fun k p h => by simp at h, fun s h => by simp at h⟩
@@ -521,21 +562,29 @@ trees. -/
 theorem schemaConforms_ofShapes (S : List Shape) :
     SchemaConforms G (Schema.ofShapes S) ↔ DataConforms G S := by
   obtain ⟨hi, ht, hr⟩ := flatRoots_flatShapes S
+  have focus : ∀ (k : Nat) (s : Shape) (x : Term),
+      ((Schema.ofShapes S).get k).targets = s.targets →
+      ListRep (Schema.ofShapes S) ((Schema.ofShapes S).get k).wheres s.wheres →
+      (MayFocus G (Schema.ofShapes S) k x ↔ IsFocus G s x) := by
+    intro k s x h1 h2
+    exact or_congr (by rw [IsFocusR, h1]) (and_congr_right fun _ => (listRep_selects _ _ h2 x))
   constructor
   · intro h s hs x hx
-    obtain ⟨k, R, hk, hkt⟩ := hr s hs
+    obtain ⟨k, R, hk, hkt, hkw⟩ := hr s hs
     have hlt : k < (Schema.ofShapes S).size := by
       rw [Schema.ofShapes, FlatAcc.size_schema]; exact (List.getElem?_eq_some_iff.1 hk).1
-    have hf : IsFocusR G ((Schema.ofShapes S).get k) x := by
-      rw [get_ofShapes hk, IsFocusR, hkt]; exact hx
+    have hf := (focus k s x (by rw [get_ofShapes hk]; exact hkt)
+      (by rw [get_ofShapes hk]; exact hkw)).2 hx
     exact (typing_of_rep (rep_ofShapes hk) x).1.1 (h k hlt x hf)
   · intro h k hk x hx
     obtain ⟨p, hp⟩ := exists_ofShapes hk
-    rw [get_ofShapes hp] at hx
-    rcases ht k p hp with h1 | ⟨h1, h2⟩
-    · obtain ⟨tg, htg, -⟩ := hx; rw [h1] at htg; exact absurd htg List.not_mem_nil
-    · have hc : Conforms G p.2 x := h p.2 h1 x (by rw [IsFocus, ← h2]; exact hx)
-      exact (typing_of_rep (rep_ofShapes hp) x).1.2 hc
+    rcases ht k p hp with h1 | ⟨h1, h2, h3⟩
+    · rcases hx with ⟨tg, htg, -⟩ | ⟨-, w, hw, -⟩
+      · rw [get_ofShapes hp, h1.1] at htg; exact absurd htg List.not_mem_nil
+      · rw [get_ofShapes hp, h1.2] at hw; exact absurd hw List.not_mem_nil
+    · have hf := (focus k p.2 x (by rw [get_ofShapes hp]; exact h2)
+        (by rw [get_ofShapes hp]; exact h3)).1 hx
+      exact (typing_of_rep (rep_ofShapes hp) x).1.2 (h p.2 h1 x hf)
 
 /-- A real violation under the typing of a schema of trees is a real violation of a tree. -/
 theorem violationR_ofShapes {S : List Shape} {r : Result} (h : ViolationR G (Schema.ofShapes S) r) :
@@ -561,24 +610,28 @@ the negative reading at the negative references of the set. -/
 theorem stable_le_on (Z : Nat → Prop)
     (hZ : ∀ i, Z i → ∀ c ∈ (σ.get i).comps, ∀ j ∈ c.posRefs, Z j) {W W' : Assign}
     (hW : ∀ i, Z i → ∀ c ∈ (σ.get i).comps, ∀ j ∈ c.negRefs, ∀ v, W' v j → W v j)
+    (hC : ∀ i, Z i → ∀ j ∈ (σ.get i).conditions, ∀ v, W' v j → W v j)
     {x : Term} {i : Nat} (hi : Z i) (h : stable G σ W x i) : stable G σ W' x i := by
   refine lfp_le (f := fun V => violOp G σ V W) (V := fun y j => Z j → stable G σ W' y j) ?_ h hi
   intro y j hy hj
   apply stable_iff.2
   exact violOp_le_on (fun c hc _ _ k hk hY => hY (hZ j hj c hc k hk))
-    (fun c hc v _ k hk hw => hW j hj c hc k hk v hw) hy
+    (fun c hc v _ k hk hw => hW j hj c hc k hk v hw) (fun k hk hw => hC j hj k hk _ hw) hy
 
 theorem edge_of_pos {a j : Nat} {c : RComponent} (hc : c ∈ (σ.get a).comps) (hj : j ∈ c.posRefs) :
     σ.Edge a j := by
   rcases RComp.mem_posRefs.1 hj with h | h
-  · exact ⟨_, σ.mem_refs.2 ⟨c, hc, h⟩⟩
-  · exact ⟨_, σ.mem_refs.2 ⟨c, hc, h⟩⟩
+  · exact ⟨_, σ.mem_refs.2 (.inl ⟨c, hc, h⟩)⟩
+  · exact ⟨_, σ.mem_refs.2 (.inl ⟨c, hc, h⟩)⟩
 
 theorem negEdge_of_neg {a j : Nat} {c : RComponent} (hc : c ∈ (σ.get a).comps) (hj : j ∈ c.negRefs) :
     σ.NegEdge a j := by
   rcases RComp.mem_negRefs.1 hj with h | h
-  · exact .inl (σ.mem_refs.2 ⟨c, hc, h⟩)
-  · exact .inr (σ.mem_refs.2 ⟨c, hc, h⟩)
+  · exact .inl (σ.mem_refs.2 (.inl ⟨c, hc, h⟩))
+  · exact .inr (σ.mem_refs.2 (.inl ⟨c, hc, h⟩))
+
+theorem negEdge_of_condition {a j : Nat} (h : j ∈ (σ.get a).conditions) : σ.NegEdge a j :=
+  .inl (σ.mem_refs.2 (.inr ⟨h, rfl⟩))
 
 /-- The number of shapes below a shape. -/
 noncomputable def below (σ : Schema) (i : Nat) : Nat := (σ.nodes.filter fun k => decide (σ.Above i k)).length
@@ -596,29 +649,30 @@ theorem certain_iff_possible_aux (hs : σ.Stratified) :
   induction n with
   | zero =>
     intro i hm k hk x
-    have hneg : ∀ a, σ.Reach i a → ∀ c ∈ (σ.get a).comps, ∀ j ∈ c.negRefs, False := by
-      intro a ha c hc j hj
-      have := below_lt hs ⟨a, j, ha, negEdge_of_neg hc hj, .refl⟩
+    have hneg : ∀ a, σ.Reach i a → ∀ j, σ.NegEdge a j → False := by
+      intro a ha j hj
+      have := below_lt hs ⟨a, j, ha, hj, .refl⟩
       omega
     rw [certain_iff_stable]
-    constructor
-    · exact stable_le_on (σ.Reach i) (fun a ha c hc j hj => ha.tail (edge_of_pos hc hj))
-        (fun a ha c hc j hj => (hneg a ha c hc j hj).elim) hk
-    · exact stable_le_on (σ.Reach i) (fun a ha c hc j hj => ha.tail (edge_of_pos hc hj))
-        (fun a ha c hc j hj => (hneg a ha c hc j hj).elim) hk
+    constructor <;>
+      exact stable_le_on (σ.Reach i) (fun a ha c hc j hj => ha.tail (edge_of_pos hc hj))
+        (fun a ha c hc j hj => (hneg a ha j (negEdge_of_neg hc hj)).elim)
+        (fun a ha j hj => (hneg a ha j (negEdge_of_condition hj)).elim) hk
   | succ n ih =>
     intro i hm k hk x
-    have hneg : ∀ a, σ.Reach i a → ∀ c ∈ (σ.get a).comps, ∀ j ∈ c.negRefs, ∀ v,
+    have hneg : ∀ a, σ.Reach i a → ∀ j, σ.NegEdge a j → ∀ v,
         certain G σ v j ↔ possible G σ v j := by
-      intro a ha c hc j hj v
-      have := below_lt hs ⟨a, j, ha, negEdge_of_neg hc hj, .refl⟩
+      intro a ha j hj v
+      have := below_lt hs ⟨a, j, ha, hj, .refl⟩
       exact ih j (by omega) j .refl v
     rw [certain_iff_stable]
     constructor
     · exact stable_le_on (σ.Reach i) (fun a ha c hc j hj => ha.tail (edge_of_pos hc hj))
-        (fun a ha c hc j hj v hw => (hneg a ha c hc j hj v).1 hw) hk
+        (fun a ha c hc j hj v hw => (hneg a ha j (negEdge_of_neg hc hj) v).1 hw)
+        (fun a ha j hj v hw => (hneg a ha j (negEdge_of_condition hj) v).1 hw) hk
     · exact stable_le_on (σ.Reach i) (fun a ha c hc j hj => ha.tail (edge_of_pos hc hj))
-        (fun a ha c hc j hj v hw => (hneg a ha c hc j hj v).2 hw) hk
+        (fun a ha c hc j hj v hw => (hneg a ha j (negEdge_of_neg hc hj) v).2 hw)
+        (fun a ha j hj v hw => (hneg a ha j (negEdge_of_condition hj) v).2 hw) hk
 
 theorem certain_iff_possible (hs : σ.Stratified) (x : Term) (i : Nat) :
     certain G σ x i ↔ possible G σ x i :=
@@ -658,10 +712,11 @@ theorem typing_stratified_greatest (hs : σ.Stratified) :
     exact ⟨fun hc => hp (certain_le_possible hc), hp⟩
 
 /-- An assignment is a supported model (Corman, Reutter and Savković, ISWC 2018): a node
-conforms to a shape exactly when the shape is deactivated or every component holds, with every
-reference read from the assignment. -/
+conforms to a shape exactly when the shape is deactivated or every component holds when every
+condition does, with every reference read from the assignment. -/
 def IsSupported (G : Graph) (σ : Schema) (C : Assign) : Prop :=
-  ∀ x i, C x i ↔ ((σ.get i).deactivated = true ∨ ∀ c ∈ (σ.get i).comps, CompHoldsR G C C (σ.get i).path c x)
+  ∀ x i, C x i ↔ ((σ.get i).deactivated = true ∨ ((∀ j ∈ (σ.get i).conditions, C x j) →
+    ∀ c ∈ (σ.get i).comps, CompHoldsR G C C (σ.get i).path c x))
 
 -- @tg: implements:: [[openspec:shacl-core#Agreement with the tree semantics]]
 /-- A total typing is a supported model. -/
@@ -683,7 +738,10 @@ theorem typing_supported (htot : ∀ x i, Typing G σ x i ≠ .undetermined) :
       (fun v _ j _ h hp => (hC v j).1 h ((hcp v j).2 hp)),
      CompHoldsR.mono_on (fun v _ j _ h => (hC v j).1 h)
       (fun v _ j _ h => (hC v j).2 (fun hc => h ((hcp v j).1 hc)))⟩
-  simp only [violOp, e]
+  have g : (∀ j ∈ (σ.get i).conditions, ¬ possible G σ x j) ↔
+      ∀ j ∈ (σ.get i).conditions, Typing G σ x j = .conforms :=
+    forall₂_congr fun j _ => by rw [← hcp, ← hC]
+  simp only [violOp, e, g]
   cases (σ.get i).deactivated <;> simp
 
 end Strat

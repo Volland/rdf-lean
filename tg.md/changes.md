@@ -538,9 +538,9 @@ New capability `shacl12-core`, with changes to `shacl-core` and `write-gate`. Al
 
 SHACL 1.2 features that extend the recursion theory: `sh:condition` and `sh:targetWhere`.
 
-New capability `shacl12-conditional`, with a change to `shacl-core`. Depends on [[changes#add-shacl12-core]]. Extends [[decisions#Recursive shapes by the well-founded violation fixpoint]].
+New capability `shacl12-conditional`, with a change to `shacl-core`. Depends on [[changes#add-shacl12-core]]. Extends [[decisions#Recursive shapes by the well-founded violation fixpoint]]. See [[decisions#A condition is a negative reference]] and [[decisions#Targets by shape are read off the typing]].
 
-- status:: proposed
+- status:: applied
 
 ## add-sparql-rl-rules
 

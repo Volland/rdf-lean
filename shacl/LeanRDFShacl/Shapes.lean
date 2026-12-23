@@ -111,10 +111,12 @@ structure Setting where
 mutual
 /-- A shape: its node (the `sh:sourceShape` of its results), path, targets, components,
 `sh:deactivated`, severity and messages, and the settings of its components, in their order (a
-component without one has the shape's). -/
+component without one has the shape's). Its `conditions` guard the components (`sh:condition`),
+and the nodes that conform to one of its `wheres` are focus nodes (`sh:targetWhere`). -/
 inductive Shape where
   | mk (id : Term) (path : Option Path) (targets : List Target) (comps : List Component)
       (deactivated : Bool) (severity : Term) (messages : List Term) (settings : List Setting)
+      (conditions : List Shape) (wheres : List Shape)
 /-- A SHACL Core constraint component with its parameters (§4): one that refers to no shape
 (`loc`), or one that does. `qualifiedMin` and `qualifiedMax` carry the sibling shapes when
 `sh:qualifiedValueShapesDisjoint` is true. -/
@@ -133,7 +135,7 @@ inductive Component where
   | reifierShape (s : Shape) (required : Bool)
 end
 
-instance : Inhabited Shape := ⟨.mk (.iri default) none [] [] false (.iri sh.Violation) [] []⟩
+instance : Inhabited Shape := ⟨.mk (.iri default) none [] [] false (.iri sh.Violation) [] [] [] []⟩
 
 namespace Shape
 def id : Shape → Term | mk i .. => i
@@ -141,9 +143,11 @@ def path : Shape → Option Path | mk _ p .. => p
 def targets : Shape → List Target | mk _ _ t .. => t
 def comps : Shape → List Component | mk _ _ _ c .. => c
 def deactivated : Shape → Bool | mk _ _ _ _ d .. => d
-def severity : Shape → Term | mk _ _ _ _ _ s _ _ => s
-def messages : Shape → List Term | mk _ _ _ _ _ _ m _ => m
-def settings : Shape → List Setting | mk _ _ _ _ _ _ _ t => t
+def severity : Shape → Term | mk _ _ _ _ _ s .. => s
+def messages : Shape → List Term | mk _ _ _ _ _ _ m .. => m
+def settings : Shape → List Setting | mk _ _ _ _ _ _ _ t .. => t
+def conditions : Shape → List Shape | mk _ _ _ _ _ _ _ _ c _ => c
+def wheres : Shape → List Shape | mk _ _ _ _ _ _ _ _ _ w => w
 end Shape
 
 /-! ## Term tests -/

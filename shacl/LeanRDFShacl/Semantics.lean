@@ -96,9 +96,11 @@ def LocalHolds (path : Option Path) : LocalComp → Term → Prop
 
 -- @tg: implements:: [[openspec:shacl-core#SHACL Core semantics]]
 mutual
-/-- A focus node conforms to a shape (§3.4): the shape is deactivated, or every component holds. -/
+/-- A focus node conforms to a shape (§3.4): the shape is deactivated, or every component holds
+when the node conforms to every condition. -/
 def Conforms : Shape → Term → Prop
-  | .mk _ path _ comps deact _ _ _, x => deact = true ∨ CompsHold path comps x
+  | .mk _ path _ comps deact _ _ _ conds _, x =>
+    deact = true ∨ (AllConform conds x → CompsHold path comps x)
 /-- Every component of a list holds. -/
 def CompsHold (path : Option Path) : List Component → Term → Prop
   | [], _ => True
@@ -138,8 +140,14 @@ def OneConforms : List Shape → Term → Prop
   | s :: ss, v => (Conforms s v ∧ NoneConform ss v) ∨ (¬ Conforms s v ∧ OneConforms ss v)
 end
 
-/-- `x` is a focus node of the shape. -/
-def IsFocus (s : Shape) (x : Term) : Prop := ∃ tg ∈ s.targets, TargetHolds G tg x
+/-- The nodes of a graph: its subjects and objects. -/
+def nodeTerms (G : Graph) : List Term := G.toList.flatMap fun t => [t.s, t.o]
+
+-- @tg: implements:: [[openspec:shacl12-conditional#Targets by shape]]
+/-- `x` is a focus node of the shape: a target selects it, or it is a node of the data graph
+that conforms to a selecting shape. -/
+def IsFocus (s : Shape) (x : Term) : Prop :=
+  (∃ tg ∈ s.targets, TargetHolds G tg x) ∨ (x ∈ nodeTerms G ∧ ∃ w ∈ s.wheres, Conforms G w x)
 
 /-- The data graph conforms to the shapes (§3.4): every focus node of every shape conforms. -/
 def DataConforms (S : List Shape) : Prop := ∀ s ∈ S, ∀ x, IsFocus G s x → Conforms G s x

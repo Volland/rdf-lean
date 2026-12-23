@@ -344,6 +344,8 @@ The draft is a Working Draft, so the tests are pinned at W3C commit `81ce354` an
 - constrains:: [[decisions#Components declare what they read]] {strength: must}
 - constrains:: [[decisions#Settings stand beside components]] {strength: must}
 - constrains:: [[decisions#Shapes named by the data]] {strength: must}
+- constrains:: [[decisions#A condition is a negative reference]] {strength: must, note: "§3.1.6, openspec:shacl12-conditional; typed edges once archived"}
+- constrains:: [[decisions#Targets by shape are read off the typing]] {strength: must, note: "§3.1.3"}
 - constrains:: [[decisions#Every severity counts against conformance]] {strength: should, note: "a deliberate departure from §6.9.1.2 for sh:Debug and sh:Trace"}
 
 ## Approximation fixpoint theory for recursive SHACL

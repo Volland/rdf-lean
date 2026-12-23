@@ -55,7 +55,11 @@ open Lean (Json) in
 /-- The number of pairs of a focus node and a shape that validation checks: those of the
 shapes that are not deactivated. -/
 def focusCount (G : Graph) (σ : Schema) : Nat :=
-  ((fociX (GIdx.build G) σ).filter fun (_, i) => !(σ.get i).deactivated).length
+  let X := GIdx.build G
+  -- selected focus nodes are read off the typing
+  let pairs := if σ.shapes.all (·.wheres.isEmpty) then fociX X σ
+    else candidatesX X σ (certainB X σ (universeX X σ (seedsX X σ)))
+  (pairs.filter fun (_, i) => !(σ.get i).deactivated).length
 
 open Lean (Json) in
 -- @tg: implements:: [[openspec:shacl-core#SHACL JSON verdict]]

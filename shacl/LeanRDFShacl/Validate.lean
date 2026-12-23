@@ -222,8 +222,9 @@ mutual
 -- @tg: implements:: [[openspec:shacl-core#Proven validator]]
 /-- The results of validating a focus node against a shape. -/
 def results : Shape → Term → List Result
-  | .mk id path _ comps deact sev msgs sets, x =>
-    if deact then [] else compsResults ⟨id, path, sev, msgs⟩ comps sets x
+  | .mk id path _ comps deact sev msgs sets conds _, x =>
+    if deact then [] else if allOk conds x then compsResults ⟨id, path, sev, msgs⟩ comps sets x
+    else []
 def compsResults (k : Ctx) : List Component → List Setting → Term → List Result
   | [], _, _ => []
   | c :: cs, sets, x => compResults (k.setting sets.head?) c x ++ compsResults k cs sets.tail x
@@ -272,7 +273,9 @@ def oneOk : List Shape → Term → Bool
 end
 
 /-- The focus nodes of a shape, each once. -/
-def focusNodes (s : Shape) : List Term := uniqF (s.targets.flatMap (targetNodes X))
+def focusNodes (s : Shape) : List Term :=
+  uniqF (s.targets.flatMap (targetNodes X) ++
+    if s.wheres.isEmpty then [] else (uniqF (nodeTerms G)).filter fun x => someOk X s.wheres x)
 
 /-- A validation report (§3.6.1). -/
 structure Report where

@@ -417,7 +417,7 @@ The W3C Data Shapes group publishes SHACL 1.2 and SPARQL 1.2 RL as Working Draft
 | 3 | `add-sparql-rl-rules` | domain rules in the W3C syntax, under the same certificates |
 | 4 | `add-elpi-rule-search` | goal-directed Elpi search over domain rules, and what a refused query is missing |
 | 5 | `add-stratified-rules` | rules with "unless", as a closed-world verdict of its own |
-| 6 | `add-shacl12-conditional-shapes` | shapes that apply only under a condition |
+| 6 | `add-shacl12-conditional-shapes` (applied) | shapes that apply only under a condition |
 | 7 | `add-user-finders` | a user's own search program, confined |
 
 `add-sparql-rl-rules` does not depend on the SHACL changes and can go beside them.

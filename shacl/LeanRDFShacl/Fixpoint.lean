@@ -168,11 +168,13 @@ section
 variable (G : Graph) (σ : Schema)
 
 -- @tg: implements:: [[openspec:shacl-core#Recursive shape semantics]]
-/-- The violation operator: `x` violates shape `i` when the shape is active and a component
+-- @tg: implements:: [[openspec:shacl12-conditional#Conditional shapes]]
+/-- The violation operator: `x` violates shape `i` when the shape is active, `x` conforms to
+every condition, read negatively, and a component
 fails, conformance being read as "not in `V`" at positive occurrences and "not in `W`" at
 negative ones. -/
 def violOp (V W : Assign) : Assign := fun x i =>
-  (σ.get i).deactivated = false ∧
+  (σ.get i).deactivated = false ∧ (∀ j ∈ (σ.get i).conditions, ¬ W x j) ∧
     ∃ c ∈ (σ.get i).comps, ¬ CompHoldsR G (fun v j => ¬ V v j) (fun v j => ¬ W v j) (σ.get i).path c x
 
 variable {G σ}
@@ -182,9 +184,10 @@ the nodes the components of the shape read them at. -/
 theorem violOp_le_on {V W V' W' : Assign} {x : Term} {i : Nat}
     (hV : ∀ c ∈ (σ.get i).comps, ∀ v, ReadsAt G (σ.get i).path c x v → ∀ j ∈ c.posRefs, V v j → V' v j)
     (hW : ∀ c ∈ (σ.get i).comps, ∀ v, ReadsAt G (σ.get i).path c x v → ∀ j ∈ c.negRefs, W' v j → W v j)
+    (hC : ∀ j ∈ (σ.get i).conditions, W' x j → W x j)
     (h : violOp G σ V W x i) : violOp G σ V' W' x i := by
-  obtain ⟨hd, c, hc, hn⟩ := h
-  refine ⟨hd, c, hc, fun h' => hn ?_⟩
+  obtain ⟨hd, hg, c, hc, hn⟩ := h
+  refine ⟨hd, fun j hj hw => hg j hj (hC j hj hw), c, hc, fun h' => hn ?_⟩
   exact CompHoldsR.mono_on (fun v hv j hj hp hV' => hp (hV c hc v hv j hj hV'))
     (fun v hv j hj hn' hW' => hn' (hW c hc v hv j hj hW')) h'
 
@@ -192,18 +195,20 @@ theorem violOp_le_on {V W V' W' : Assign} {x : Term} {i : Nat}
 /-- The violation operator is monotone in the positive references. -/
 theorem violOp_mono {V V' W : Assign} (h : ∀ x i, V x i → V' x i) :
     ∀ x i, violOp G σ V W x i → violOp G σ V' W x i :=
-  fun _ _ => violOp_le_on (fun _ _ v _ j _ => h v j) (fun _ _ _ _ _ _ hw => hw)
+  fun _ _ => violOp_le_on (fun _ _ v _ j _ => h v j) (fun _ _ _ _ _ _ hw => hw) (fun _ _ hw => hw)
 
 -- @tg: implements:: [[openspec:shacl-core#Recursive shape semantics]]
 /-- The violation operator is antitone in the negative references. -/
 theorem violOp_anti {V W W' : Assign} (h : ∀ x i, W x i → W' x i) :
     ∀ x i, violOp G σ V W' x i → violOp G σ V W x i :=
-  fun _ _ => violOp_le_on (fun _ _ _ _ _ _ hv => hv) (fun _ _ v _ j _ => h v j)
+  fun _ x => violOp_le_on (fun _ _ _ _ _ _ hv => hv) (fun _ _ v _ j _ => h v j) (fun j _ => h _ j)
 
 theorem violOp_congr {V W V' W' : Assign} (hV : ∀ x i, V x i ↔ V' x i) (hW : ∀ x i, W x i ↔ W' x i)
     {x : Term} {i : Nat} : violOp G σ V W x i ↔ violOp G σ V' W' x i :=
-  ⟨violOp_le_on (fun _ _ v _ j _ => (hV v j).1) (fun _ _ v _ j _ => (hW v j).2),
-   violOp_le_on (fun _ _ v _ j _ => (hV v j).2) (fun _ _ v _ j _ => (hW v j).1)⟩
+  ⟨violOp_le_on (fun _ _ v _ j _ => (hV v j).1) (fun _ _ v _ j _ => (hW v j).2)
+      (fun j _ => (hW x j).2),
+   violOp_le_on (fun _ _ v _ j _ => (hV v j).2) (fun _ _ v _ j _ => (hW v j).1)
+      (fun j _ => (hW x j).1)⟩
 
 theorem violOp_monotone (W : Assign) : Monotone' (fun V => violOp G σ V W) :=
   fun _ _ h => violOp_mono h
@@ -295,14 +300,26 @@ theorem typing_undetermined :
 
 end
 
-/-- `x` is a focus node of the schema shape. -/
+/-- A target of the schema shape selects `x`. -/
 def IsFocusR (G : Graph) (r : RShape) (x : Term) : Prop := ∃ tg ∈ r.targets, TargetHolds G tg x
+
+/-- `x` is a focus node of shape `i`: a target selects it, or it is a node of the data graph
+that conforms to a selecting shape. -/
+def Focus (G : Graph) (σ : Schema) (i : Nat) (x : Term) : Prop :=
+  IsFocusR G (σ.get i) x ∨ (x ∈ nodeTerms G ∧ ∃ w ∈ (σ.get i).wheres, Typing G σ x w = .conforms)
+
+-- @tg: implements:: [[openspec:shacl12-conditional#Targets by shape]]
+/-- `x` may be a focus node of shape `i`: it is one, or whether it conforms to a selecting shape
+is undetermined. -/
+def MayFocus (G : Graph) (σ : Schema) (i : Nat) (x : Term) : Prop :=
+  IsFocusR G (σ.get i) x ∨ (x ∈ nodeTerms G ∧ ∃ w ∈ (σ.get i).wheres, Typing G σ x w ≠ .violates)
 
 -- @tg: implements:: [[openspec:shacl-core#Recursive shape semantics]]
 -- @tg: implements:: [[openspec:shacl12-core#Every severity counts]]
-/-- The data graph conforms to the schema: every focus node of every shape conforms. -/
+/-- The data graph conforms to the schema: every focus node of every shape conforms, and so does
+every node that may be one. -/
 def SchemaConforms (G : Graph) (σ : Schema) : Prop :=
-  ∀ i < σ.size, ∀ x, IsFocusR G (σ.get i) x → Typing G σ x i = .conforms
+  ∀ i < σ.size, ∀ x, MayFocus G σ i x → Typing G σ x i = .conforms
 
 /-- A result is a real violation under the typing: its source shape `i` has its component
 `c`, the focus node violates `i`, and `c` fails at the focus node when references are read
