@@ -1,0 +1,13 @@
+@prefix ex: <http://example.org/> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+
+# Every age must say where it comes from. sh:reifierShape is SHACL 1.2, which LeanRDF does not
+# implement, so this shapes graph is an input error and never "conforms".
+ex:PersonShape a sh:NodeShape ;
+  sh:targetClass ex:Person ;
+  sh:property ex:Age .
+ex:Age sh:path ex:age ;
+  sh:reifierShape ex:Provenance ;
+  sh:reificationRequired true .
+ex:Provenance a sh:NodeShape ;
+  sh:property [ sh:path ex:source ; sh:minCount 1 ] .

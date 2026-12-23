@@ -1,6 +1,7 @@
 module
 public import LeanRDFShacl.Validate
 public import LeanRDFShacl.Schema
+public import LeanRDFShacl.Support
 
 @[expose] public section
 
@@ -15,7 +16,9 @@ ill-formed parameter.
 `readSchema` reads any shapes graph, recursive or not, into a `Schema`: every shape node
 reachable from the shapes with targets is read once, numbered, and referred to by its index.
 Both share `readRaw`, which reads one shape node with its references left as nodes. Reading is
-untrusted: the theorems are about the shapes and schemas it returns.
+untrusted: the theorems are about the shapes and schemas it returns. So nothing is dropped
+silently: `checkShapesGraph` and `checkShape` (`Support.lean`) refuse what the validator does
+not implement.
 -/
 
 namespace LeanRDF.Shacl
@@ -83,9 +86,20 @@ def natOf : Term → Except String Nat
     | _ => .error s!"not an integer: {t.toNTriples}"
   | t => .error s!"not an integer: {t.toNTriples}"
 
-/-- The literal `"true"^^xsd:boolean`, the only value that turns on a boolean parameter
-(`"1"^^xsd:boolean` does not, as the W3C test `uniqueLang-002` checks). -/
-def isTrue (t : Term) : Bool := t == .lit (.typed "true" ⟨Xsd.ns ++ "boolean"⟩)
+/-- Whether a boolean parameter is on. A value that is not an `xsd:boolean` literal is an error:
+it may ask for something else, as `sh:closed sh:ByTypes` does in SHACL 1.2. -/
+private def flagOf (vs : List Term) : Except String Bool := do
+  for v in vs do
+    match v with
+    | .lit l =>
+      unless l.datatype == ⟨Xsd.ns ++ "boolean"⟩ do throw s!"not a boolean: {v.toNTriples}"
+    | _ => throw s!"not a boolean: {v.toNTriples}"
+  return vs.any isTrue
+
+/-- A target node, an IRI or a literal (§2.1.3.1). -/
+private def targetNodeOf : Term → Except String Term
+  | t@(.iri _) | t@(.lit _) => .ok t
+  | t => .error s!"not a target node: {t.toNTriples}"
 
 private def iriOf : Term → Except String IRI
   | .iri i => .ok i
@@ -106,6 +120,7 @@ private def isA (n : Term) (c : IRI) : Bool := instB X n (.iri c)
 -- @tg: implements:: [[openspec:shacl-core#Shape schemas]] {note: "shared component reading"}
 /-- Read the shape at node `n`, with the shapes it refers to left as their nodes. -/
 @[no_expose] def readRaw (n : Term) : Except String (RShapeOf Term) := do
+  checkShape X n
   let o := objsX X n
   let path ← match o sh.path with
     | [] => pure none
@@ -113,12 +128,13 @@ private def isA (n : Term) (c : IRI) : Bool := instB X n (.iri c)
     | _ => throw s!"{n.toNTriples} has several paths"
   let implicit := if (isA X n sh.NodeShape || isA X n sh.PropertyShape) && isA X n rdfs.Class
     then [Target.class_ n] else []
-  let targets := (o sh.targetNode).map .node ++ (o sh.targetClass).map .class_ ++ implicit ++
+  let targets := (← (o sh.targetNode).mapM targetNodeOf).map .node ++
+    (← (o sh.targetClass).mapM iriOf).map (.class_ ∘ .iri) ++ implicit ++
     (← (o sh.targetSubjectsOf).mapM iriOf).map .subjectsOf ++
     (← (o sh.targetObjectsOf).mapM iriOf).map .objectsOf
   let sub : Term → Except String Term := pure
   let mut comps : Array (RComp Term) := #[]
-  for c in o sh.class do comps := comps.push (.class_ c)
+  for c in o sh.class do comps := comps.push (.class_ (.iri (← iriOf c)))
   for d in o sh.datatype do comps := comps.push (.test (.datatype (← iriOf d)))
   for k in o sh.nodeKind do comps := comps.push (.test (.nodeKind (← nodeKindOf k)))
   for v in o sh.minCount do comps := comps.push (.minCount (← natOf v))
@@ -140,7 +156,7 @@ private def isA (n : Term) (c : IRI) : Bool := instB X n (.iri c)
       | .lit lit => some lit.lexical
       | _ => none
     comps := comps.push (.test (.languageIn tags))
-  if (o sh.uniqueLang).any isTrue then comps := comps.push .uniqueLang
+  if ← flagOf (o sh.uniqueLang) then comps := comps.push .uniqueLang
   for p in o sh.equals do comps := comps.push (.equals (← iriOf p))
   for p in o sh.disjoint do comps := comps.push (.disjoint (← iriOf p))
   for p in o sh.lessThan do comps := comps.push (.lessThan (← iriOf p))
@@ -150,19 +166,22 @@ private def isA (n : Term) (c : IRI) : Bool := instB X n (.iri c)
   for l in o sh.or do comps := comps.push (.or (← (← listOf X l).mapM sub))
   for l in o sh.xone do comps := comps.push (.xone (← (← listOf X l).mapM sub))
   for s in o sh.node do comps := comps.push (.node (← sub s))
-  for s in o sh.property do comps := comps.push (.property (← sub s))
+  for s in o sh.property do
+    if (objsX X s sh.path).isEmpty then
+      throw s!"{n.toNTriples} has the property shape {s.toNTriples}, which has no sh:path"
+    comps := comps.push (.property (← sub s))
   for q in o sh.qualifiedValueShape do
     let qs ← sub q
     -- sibling shapes (§4.7.3): the qualified value shapes of the other property shapes of the
     -- shapes that have this one as a property
-    let sibs ← if (o sh.qualifiedValueShapesDisjoint).any isTrue then
+    let sibs ← if ← flagOf (o sh.qualifiedValueShapesDisjoint) then
         let others := (subjsX X sh.property n).flatMap fun parent =>
           (objsX X parent sh.property).flatMap fun ps => objsX X ps sh.qualifiedValueShape
         ((uniq others).filter (· != q)).mapM sub
       else pure []
     for m in o sh.qualifiedMinCount do comps := comps.push (.qualifiedMin qs (← natOf m) sibs)
     for m in o sh.qualifiedMaxCount do comps := comps.push (.qualifiedMax qs (← natOf m) sibs)
-  if (o sh.closed).any isTrue then
+  if ← flagOf (o sh.closed) then
     let fromPaths := (o sh.property).flatMap fun ps => (objsX X ps sh.path).filterMap fun
       | .iri i => some i
       | _ => none
@@ -172,7 +191,7 @@ private def isA (n : Term) (c : IRI) : Bool := instB X n (.iri c)
   for v in o sh.hasValue do comps := comps.push (.hasValue v)
   for l in o sh.in do comps := comps.push (.test (.in_ (← listOf X l)))
   let severity := (o sh.severity).head?.getD (.iri sh.Violation)
-  return ⟨n, path, targets, comps.toList, (o sh.deactivated).any isTrue, severity, o sh.message⟩
+  return ⟨n, path, targets, comps.toList, ← flagOf (o sh.deactivated), severity, o sh.message⟩
 
 
 /-- A component whose references are tree shapes. -/
@@ -210,6 +229,7 @@ end
 /-- The shapes of a shapes graph that have targets. -/
 @[no_expose] def readShapes : Except String (List Shape) := do
   let X := GIdx.build G
+  checkShapesGraph X
   let withTargets := [sh.targetNode, sh.targetClass, sh.targetSubjectsOf, sh.targetObjectsOf].flatMap
     fun p => (X.byPred.get.getD (.iri p) []).map (·.s)
   let implicit := ((X.byPred.get.getD (.iri rdf.type) []).filter fun t =>
@@ -230,6 +250,7 @@ every shape node they reach, each read once and numbered; references become indi
 ill-formed shape is an error, as for `readShapes`. -/
 @[no_expose] def readSchema : Except String Schema := do
   let X := GIdx.build G
+  checkShapesGraph X
   let roots := shapeRoots X
   let mut nodes : Array Term := #[]
   let mut index : Std.HashMap Term Nat := {}

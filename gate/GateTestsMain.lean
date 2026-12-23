@@ -53,6 +53,16 @@ def derivedNotAdded : IO (List String) := do
     field out "verdict" == some (.str "input-error") &&
     (reason.splitOn "<http://example.org/ada>").length > 1) out
 
+-- @tg: verifies:: [[openspec:write-gate#Unsupported shapes block admission#A gate with an unsupported shape admits nothing]] {level: e2e}
+def unsupportedShapes : IO (List String) := do
+  let (code, out) ← Gate.Cli.run ["admit", "--store", p "memory.jsonl", "--add", p "ada-add.nt",
+    "--shapes", "../shacl/ShaclTests/data/samples/unsupported-shapes.ttl",
+    "--manifest", p "ada-manifest.json", "--tx", "9", "--first-eid", "40", "--json"]
+  let reason := ((field out "reason").bind (·.getStr? |>.toOption)).getD ""
+  return expect "unsupported shapes admit nothing" (code == 3 &&
+    field out "verdict" == some (.str "input-error") &&
+    (reason.splitOn "shacl#reifi").length > 1) out
+
 -- @tg: verifies:: [[openspec:write-gate#Consistency policy#Require-model without a model]] {level: e2e}
 def requireModel : IO (List String) := do
   let (code, out) ← Gate.Cli.run (adaArgs ++ ["--policy", "require-model", "--json"])
@@ -78,7 +88,7 @@ def rejected : IO (List String) := do
     expect "a removal no record holds exits 3" (u == 3) uout
 
 def main : IO UInt32 := do
-  let fails := (← admittedJson) ++ (← emittedWellFormed) ++ (← derivedNotAdded) ++
+  let fails := (← admittedJson) ++ (← emittedWellFormed) ++ (← derivedNotAdded) ++ (← unsupportedShapes) ++
     (← requireModel) ++ (← rejected)
   if fails.isEmpty then
     IO.println "leanrdf-gate tests: ok"

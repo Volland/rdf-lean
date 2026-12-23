@@ -109,6 +109,7 @@ def readInput (a : Args) : ExceptT String IO Input := do
   let add ← Check.Cli.readGraph "addition" (← need "add" a.add)
   let remove ← readGraphOpt "removal" a.remove
   let shapesGraph ← Check.Cli.readGraph "shapes" (← need "shapes" a.shapes)
+  -- @tg: implements:: [[openspec:write-gate#Unsupported shapes block admission]]
   let schema ← match Shacl.readSchema shapesGraph with
     | .ok s => pure s
     | .error e => throw s!"shapes: {e}"

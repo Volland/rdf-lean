@@ -1,0 +1,112 @@
+module
+public import LeanRDFShacl.Validate
+public import LeanRDFShacl.Schema
+
+@[expose] public section
+
+/-!
+# What the reader supports
+
+The theorems speak about the shapes the reader returns, not about the shapes graph. So a
+constraint the reader does not know must never be dropped: the data would "conform" to shapes
+that lack it, with a theorem to show for it. `checkShape` therefore refuses a shape that uses
+
+- a property of the SHACL namespace that is neither a parameter the validator implements nor a
+  non-validating property (`sh:sparql`, a SHACL 1.2 parameter, a misspelt `sh:minCuont`);
+- a parameter of a constraint component the shapes graph declares itself;
+- a reified parameter with settings of its own (SHACL 1.2 §3.1.4 to §3.1.6);
+
+and `checkShapesGraph` refuses a shapes graph that asks for an entailment regime, selects focus
+nodes in a way the reader does not know, or declares an unsupported shape that no target reaches.
+A deactivated shape is ignored during validation, so what it uses does not matter.
+-/
+
+namespace LeanRDF.Shacl
+
+open Vocab
+
+/-- The properties of a shape that `readRaw` reads: targets, path, parameters, severity,
+messages and `sh:deactivated`. -/
+def readProperties : List IRI :=
+  [sh.targetNode, sh.targetClass, sh.targetSubjectsOf, sh.targetObjectsOf, sh.path,
+   sh.deactivated, sh.severity, sh.message,
+   sh.class, sh.datatype, sh.nodeKind, sh.minCount, sh.maxCount,
+   sh.minExclusive, sh.minInclusive, sh.maxExclusive, sh.maxInclusive,
+   sh.minLength, sh.maxLength, sh.pattern, sh.flags, sh.languageIn, sh.uniqueLang,
+   sh.equals, sh.disjoint, sh.lessThan, sh.lessThanOrEquals,
+   sh.not, sh.and, sh.or, sh.xone, sh.node, sh.property,
+   sh.qualifiedValueShape, sh.qualifiedMinCount, sh.qualifiedMaxCount,
+   sh.qualifiedValueShapesDisjoint, sh.closed, sh.ignoredProperties, sh.hasValue, sh.in]
+
+/-- Properties of a shape that do not affect validation: those of SHACL §2.3.2 and the
+annotations SHACL 1.2 Core §6.11 adds. -/
+def nonValidating : List IRI :=
+  ["name", "description", "order", "group", "defaultValue",
+   "intent", "agentInstruction", "codeIdentifier", "codeType", "unit"].map sh.iri
+
+/-- Whether an IRI is in the SHACL namespace. -/
+def isSh (p : IRI) : Bool := p.val.startsWith sh.ns
+
+section
+
+variable {G : Graph} (X : GIdx G)
+
+/-- The triples with a predicate, from the index. -/
+private def withPred (p : IRI) : List Triple := X.byPred.get.getD (.iri p) []
+
+/-- The parameters of the constraint components the shapes graph declares, each with its
+component (SHACL §6.2). -/
+private def declaredParameters : List (IRI × Term) :=
+  (withPred X (sh.iri "parameter")).flatMap fun t =>
+    if instB X t.s (.iri (sh.iri "ConstraintComponent")) then
+      (valueNodesX X (.pred sh.path) t.o).filterMap fun
+        | .iri p => if readProperties.contains p then none else some (p, t.s)
+        | _ => none
+    else []
+
+private def unsupported (n : Term) (what : String) : String :=
+  s!"{n.toNTriples} uses {what}, which LeanRDF does not support; \
+    it is refused, not ignored, because the data would be validated without it"
+
+/-- Whether a term is `"true"^^xsd:boolean`, the only value that turns on a boolean parameter
+(`"1"^^xsd:boolean` does not, as the W3C test `uniqueLang-002` checks). -/
+def isTrue (t : Term) : Bool := t == .lit (.typed "true" ⟨Xsd.ns ++ "boolean"⟩)
+
+-- @tg: implements:: [[openspec:shacl-core#Unsupported shapes are input errors]]
+/-- Refuse a shape that uses something the validator would leave out. -/
+@[no_expose] def checkShape (n : Term) : Except String Unit := do
+  if (valueNodesX X (.pred sh.deactivated) n).any isTrue then return
+  let declared := declaredParameters X
+  for t in X.bySubj.get.getD n [] do
+    if let .iri p := t.p then
+      if isSh p && !readProperties.contains p && !nonValidating.contains p then
+        throw (unsupported n (Term.iri p).toNTriples)
+      if let some c := declared.lookup p then
+        throw (unsupported n s!"{(Term.iri p).toNTriples}, a parameter of the constraint component {c.toNTriples}")
+  for t in withPred X rdf.reifies do
+    if let .triple s (.iri p) _ := t.o then
+      if s == n && isSh p then
+        for u in X.bySubj.get.getD t.s [] do
+          if let .iri q := u.p then
+            if isSh q then
+              throw (unsupported n s!"{(Term.iri q).toNTriples} on a reifier of its {(Term.iri p).toNTriples}")
+
+-- @tg: implements:: [[openspec:shacl-core#Unsupported shapes are input errors]]
+/-- Refuse a shapes graph that asks for something the reader would leave out: an entailment
+regime (SHACL §1.5), a target it does not know, or an unsupported shape that is declared but
+that no target reaches (its target may be the misspelt part). -/
+@[no_expose] def checkShapesGraph : Except String Unit := do
+  if let t :: _ := withPred X (sh.iri "entailment") then
+    throw (unsupported t.s s!"{(Term.iri (sh.iri "entailment")).toNTriples} {t.o.toNTriples}")
+  for p in ["target", "targetWhere"].map sh.iri do
+    for t in withPred X p do
+      checkShape X t.s
+  for t in withPred X rdf.type do
+    if t.o == .iri (sh.iri "ShapeClass") then
+      throw (unsupported t.s (Term.iri (sh.iri "ShapeClass")).toNTriples)
+    if t.o == .iri sh.NodeShape || t.o == .iri sh.PropertyShape then
+      checkShape X t.s
+
+end
+
+end LeanRDF.Shacl

@@ -103,6 +103,12 @@ All 98 W3C SHACL Core tests pass, and the skip list is empty.
 
 ## Not supported
 
+A shape that uses something LeanRDF does not implement is an **input error** (exit 3) that names the shape and the property. It is never validated without the constraint, because the report would then be a theorem about other shapes than yours. This covers SHACL 1.2 parameters such as `sh:reifierShape`, SPARQL constraints, parameters of constraint components your shapes graph declares, `sh:entailment`, and misspelt properties such as `sh:minCuont`. To keep such a constraint in the file, put it in a shape with `sh:deactivated true`. Annotations (`sh:name`, `sh:description`, `sh:order`, `sh:group`, `sh:defaultValue`) are read and do not affect validation.
+
+A result of any severity makes the report not conform, also `sh:Debug` and `sh:Trace`, which the SHACL 1.2 draft leaves out by default.
+
+- **`owl:imports`** is not followed: merge imported shapes into the file first.
+
 - **Recursive shapes in `readShapes` and `validate`**: the tree reader still rejects them; use `readSchema` and `validateSchema`.
 - **SHACL-SPARQL** (`sh:sparql`, SPARQL-based constraint components) and SHACL Advanced Features.
 - **Boolean parameters** are on only for the literal `"true"^^xsd:boolean`, as the W3C test `uniqueLang-002` requires. `"1"^^xsd:boolean` does not count.

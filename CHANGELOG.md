@@ -2,6 +2,12 @@
 
 Notable changes to LeanRDF, newest first. Each release is tagged `vX.Y.Z`; the milestone behind each entry is in `tg.md/changes.md` and its OpenSpec change under `openspec/changes/archive/`.
 
+## Unreleased
+
+### Fixed
+
+- **SHACL: unsupported shapes are input errors** (`reject-unsupported-shacl`). The reader ignored what it did not know, so shapes with `sh:reifierShape`, `sh:sparql` or a typo such as `sh:minCuont` were validated without that constraint and reported `proven`, exit 0. `readShapes` and `readSchema` now return an error, and `leanrdf-shacl` and `leanrdf-gate` exit 3 and name the shape and the property. Also refused: parameters of declared constraint components, settings on reified parameters, `sh:targetWhere`, `sh:target`, `sh:ShapeClass`, `sh:entailment`, non-boolean values of boolean parameters, non-IRI `sh:class` and `sh:targetClass` values, blank-node target nodes, and a `sh:property` value without `sh:path`. Annotations and deactivated shapes are read as before. **Shapes graphs that relied on an ignored constraint now fail to load**: remove it, or put it in a shape with `sh:deactivated true`.
+
 ## 0.14.1 — 2026-12-16
 
 Release rehearsals (N10, `rehearse-release-on-prs`). No library, checker or command line changes; every package is at version 0.14.1. This is the first release whose release-only steps ran on its own pull request before the tag.

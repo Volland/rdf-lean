@@ -405,6 +405,21 @@ Minimization is reachability-minimal, not globally smallest.
 
 **Why it is worth it.** Not yet. §7's reasoning still holds: scale makes LeanRDF a better reasoner, not a better proof layer. Schedule it when a user brings data at oxilite scale, and start with benchmarks, so the first optimization is measured.
 
+#### SHACL 1.2 and rules (added 2026-12-23)
+
+The W3C Data Shapes group publishes SHACL 1.2 and SPARQL 1.2 RL as Working Drafts. §7 keeps full coverage (F18) for later; the parts below serve agents directly, and each has an OpenSpec change.
+
+| Order | Change | What it gives |
+|---|---|---|
+| 0 | `reject-unsupported-shacl` (applied) | `proven` never covers a constraint the reader dropped |
+| 1 | `add-shacl12-core` | "every claim carries its source and date", proven, with other small 1.2 components |
+| 2 | `add-sparql-rl-rules` | domain rules in the W3C syntax, under the same certificates |
+| 3 | `add-elpi-rule-search` | goal-directed Elpi search over domain rules, and what a refused query is missing |
+| 4 | `add-stratified-rules` | rules with "unless", as a closed-world verdict of its own |
+| 5 | `add-shacl12-conditional-shapes` | shapes that apply only under a condition |
+
+Not planned until the drafts settle: SHACL-SPARQL, node expressions, SHACL inference rules, UI and profiling.
+
 ### 9.3 Housekeeping
 
 These need no spec:
