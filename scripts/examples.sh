@@ -83,6 +83,7 @@ if [ "$WHICH" = all ] || [ "$WHICH" = shacl ]; then
   SHACL="$ROOT/shacl/.lake/build/bin/leanrdf-shacl"
   check shacl-employees valid "$SHACL" validate --data valid.ttl --shapes shapes.ttl
   check shacl-employees invalid "$SHACL" validate --data invalid.ttl --shapes shapes.ttl
+  check claim-provenance reified "$SHACL" validate --data claims.ttl --shapes reified-shapes.ttl
 fi
 
 if [ "$WHICH" = all ] || [ "$WHICH" = elpi ]; then
@@ -173,6 +174,11 @@ if [ "$WHICH" = all ] || [ "$WHICH" = gate ]; then
     --remove forged-remove.nt
   # shellcheck disable=SC2086
   check write-gate inconsistent "$GATE" $ADMIT --add tom-add.nt --clash tom-clash.json
+  CLAIM="admit --store memory.jsonl --shapes shapes.ttl --tx 1 --first-eid 1"
+  for f in admitted no-source plain-date unlisted bare; do
+    # shellcheck disable=SC2086
+    check claim-provenance "$f" "$GATE" $CLAIM --add "$f.nt"
+  done
 fi
 
 # @tg: implements:: [[openspec:policy-decisions#Tool-call guard example]]

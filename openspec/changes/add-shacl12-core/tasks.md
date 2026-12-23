@@ -39,6 +39,6 @@
 
 ## 6. Example and docs
 
-- [ ] 6.1 `examples/claim-provenance/`: a gate with a closed shape that admits only claims with a source and an `xsd:dateTime`, and rejects a claim with a predicate the shape does not list; verified by `scripts/examples.sh`
-- [ ] 6.2 `site/content/docs/shacl.md`, CHANGELOG; tg.md: the constraint "SHACL 1.2 Core additions" with `constrains` edges, the decisions of `design.md` with `motivated_by` edges, `shacl12-core` in the `openspec:` frontmatter
-- [ ] 6.3 `tg check`, `tg ontology check` and `tg trace shacl12-core --gaps` pass
+- [x] 6.1 `examples/claim-provenance/`: a gate with a closed shape that admits only claims with a source and an `xsd:dateTime`, and rejects a claim with a predicate the shape does not list; verified by `scripts/examples.sh`
+- [x] 6.2 `site/content/docs/shacl.md`, CHANGELOG; tg.md: the constraint "SHACL 1.2 Core additions" with `constrains` edges, the decisions of `design.md` with `motivated_by` edges, `shacl12-core` in the `openspec:` frontmatter
+- [x] 6.3 `tg check`, `tg ontology check` and `tg trace shacl12-core --gaps` pass

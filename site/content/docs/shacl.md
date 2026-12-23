@@ -101,9 +101,29 @@ When the shapes and the data come from different files, rename the shapes graph'
 
 All 98 W3C SHACL Core tests pass, and the skip list is empty.
 
+## SHACL 1.2 Core
+
+The [SHACL 1.2 Core](https://www.w3.org/TR/shacl12-core/) Working Draft of 17 December 2026 adds these, with the same theorems:
+
+- **Provenance:** `sh:reifierShape` and `sh:reificationRequired` over RDF 1.2 reifiers, and the node kind `sh:TripleTerm`.
+- **Unions:** a list as the value of `sh:class`, `sh:datatype` or `sh:nodeKind`.
+- **Property pairs:** paths as values of `sh:equals`, `sh:disjoint`, `sh:lessThan` and `sh:lessThanOrEquals`, and `sh:subsetOf`.
+- **Shapes and classes:** `sh:someValue`, `sh:rootClass`.
+- **Lists:** `sh:memberShape`, `sh:minListLength`, `sh:maxListLength`, `sh:uniqueMembers`.
+- **Keys and closing:** `sh:uniqueValuesFor`, `sh:closed sh:ByTypes`.
+- **Value nodes:** constant `sh:values` and `sh:defaultValue`.
+- **Targets:** `sh:shape` in the data graph, `sh:ShapeClass`. A `sh:shape` that names no shape is an input error for `leanrdf-shacl`, and the gate rejects the write.
+- **Per constraint:** `sh:severity`, `sh:message` and `sh:deactivated` on a reified parameter, as in `sh:minCount 1 {| sh:severity sh:Warning |}`.
+
+`schemaConforms_conservative` proves that shapes and data that use none of these conform exactly as under SHACL 1.0. Three readings changed for existing files: `sh:uniqueLang` separates base directions, `sh:shape` in the data adds focus nodes, and `sh:defaultValue` supplies a value node, so it can satisfy `sh:minCount`.
+
+The W3C SHACL 1.2 Core tests are pinned at commit `81ce354`: 157 pass and 16 are skipped, each with a reason (`sh:condition` and `sh:targetWhere`, at-risk features, and severities that SHACL 1.2 leaves out of conformance).
+
+[`examples/claim-provenance/`](https://github.com/volland/rdf-lean/tree/main/examples/claim-provenance) requires a source and a date for each claim, at the gate and with reifier shapes. The gate cannot admit reifiers, since its records reserve `rdf:reifies`.
+
 ## Not supported
 
-A shape that uses something LeanRDF does not implement is an **input error** (exit 3) that names the shape and the property. It is never validated without the constraint, because the report would then be a theorem about other shapes than yours. This covers SHACL 1.2 parameters such as `sh:singleLine`, SPARQL constraints, parameters of constraint components your shapes graph declares, `sh:entailment`, and misspelt properties such as `sh:minCuont`. To keep such a constraint in the file, put it in a shape with `sh:deactivated true`. Annotations (`sh:name`, `sh:description`, `sh:order`, `sh:group`, `sh:defaultValue`) are read and do not affect validation.
+A shape that uses something LeanRDF does not implement is an **input error** (exit 3) that names the shape and the property. It is never validated without the constraint, because the report would then be a theorem about other shapes than yours. This covers `sh:singleLine`, `sh:condition`, `sh:targetWhere`, computed node expressions, SPARQL constraints, parameters of constraint components your shapes graph declares, `sh:entailment`, and misspelt properties such as `sh:minCuont`. To keep such a constraint in the file, put it in a shape with `sh:deactivated true`. Annotations (`sh:name`, `sh:description`, `sh:order`, `sh:group`) are read and do not affect validation.
 
 An **ill-formed shape** is an input error too when reading it would lose a constraint or pick one of several values:
 

@@ -530,9 +530,9 @@ Changes capability `shacl-core`. Depends on [[changes#reject-unsupported-shacl]]
 
 SHACL 1.2 Core components close to those proven today: reifier shapes for provenance, unions, path-valued property pairs, list components, keys, explicit targets and settings per constraint.
 
-New capability `shacl12-core`, with changes to `shacl-core` and `write-gate`. Also closing by types and constant `sh:values` and `sh:defaultValue`. Two refactors come first: what a component reads, and one type for components without shape references. Depends on [[changes#tighten-shacl-reader]].
+New capability `shacl12-core`, with changes to `shacl-core` and `write-gate`. Also closing by types and constant `sh:values` and `sh:defaultValue`. Two refactors come first: what a component reads, and one type for components without shape references. Depends on [[changes#tighten-shacl-reader]]. See [[decisions#Components declare what they read]], [[decisions#Settings stand beside components]] and [[decisions#Shapes named by the data]].
 
-- status:: proposed
+- status:: applied
 
 ## add-shacl12-conditional-shapes
 

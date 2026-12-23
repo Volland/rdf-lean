@@ -299,6 +299,7 @@ end
 def IsFocusR (G : Graph) (r : RShape) (x : Term) : Prop := ∃ tg ∈ r.targets, TargetHolds G tg x
 
 -- @tg: implements:: [[openspec:shacl-core#Recursive shape semantics]]
+-- @tg: implements:: [[openspec:shacl12-core#Every severity counts]]
 /-- The data graph conforms to the schema: every focus node of every shape conforms. -/
 def SchemaConforms (G : Graph) (σ : Schema) : Prop :=
   ∀ i < σ.size, ∀ x, IsFocusR G (σ.get i) x → Typing G σ x i = .conforms

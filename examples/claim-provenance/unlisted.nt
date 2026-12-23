@@ -1,0 +1,6 @@
+<http://example.org/claim-4> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.org/Claim> .
+<http://example.org/claim-4> <http://example.org/about> <http://example.org/carol> .
+<http://example.org/claim-4> <http://example.org/age> "25"^^<http://www.w3.org/2001/XMLSchema#integer> .
+<http://example.org/claim-4> <http://example.org/source> <http://example.org/passport-scan> .
+<http://example.org/claim-4> <http://example.org/date> "2026-12-23T10:00:00Z"^^<http://www.w3.org/2001/XMLSchema#dateTime> .
+<http://example.org/claim-4> <http://example.org/confidence> "0.9"^^<http://www.w3.org/2001/XMLSchema#decimal> .

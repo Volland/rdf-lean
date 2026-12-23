@@ -4,6 +4,16 @@ Notable changes to LeanRDF, newest first. Each release is tagged `vX.Y.Z`; the m
 
 ## Unreleased
 
+### Added
+
+- **SHACL 1.2 Core components** (`add-shacl12-core`): reifier shapes and required reification, `sh:TripleTerm`, unions of classes, datatypes and node kinds, path-valued property pairs and `sh:subsetOf`, `sh:someValue`, `sh:rootClass`, the list components, `sh:uniqueValuesFor`, `sh:closed sh:ByTypes`, constant `sh:values` and `sh:defaultValue`, `sh:shape` targets and `sh:ShapeClass`, and severity, message and deactivation per constraint. `schemaConforms_conservative` proves conformance of SHACL 1.0 shapes unchanged. `examples/claim-provenance/`.
+
+### Changed
+
+- **Breaking:** `sh:uniqueLang` separates base directions, so `"A"@ar--ltr` beside `"A"@ar--rtl` is no longer a violation.
+- **Breaking:** `sh:shape` in the data graph adds focus nodes. Naming a shape that does not exist is an input error for `leanrdf-shacl` (exit 3) and a rejection at the gate (exit 1).
+- **Breaking:** `sh:defaultValue` is a value node when there is no other, so it can make a node conform that violated `sh:minCount` before. A default on a blank node, with several values or on a path that is not a predicate is a read error.
+
 ### Fixed
 
 - **SHACL: ill-formed shapes are input errors** (`tighten-shacl-reader`). Some shapes still lost a constraint and reported `proven`: a misspelt target on an undeclared shape, an unusable `sh:pattern` under `sh:not`, a path node with two operators, and `sh:node ex:Typo`. `readShapes` and `readSchema` now refuse these, two values of a single-valued property such as `sh:severity`, and, on shapes read through negation, severities other than `sh:Violation`, `sh:Warning` and `sh:Info`. **Shapes graphs with these faults now fail to load.** The JSON verdict of `leanrdf-shacl` gains `shapes` and `focusNodes`.
