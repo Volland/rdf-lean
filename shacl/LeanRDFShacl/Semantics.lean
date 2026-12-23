@@ -58,6 +58,11 @@ inductive ListOf : Term → List Term → Prop
 def SameKey (props : List IRI) (v w : Term) : Prop :=
   (∀ p ∈ props, ∃ o, ⟨v, .iri p, o⟩ ∈ G) ∧ ∀ p ∈ props, ∀ o, ⟨v, .iri p, o⟩ ∈ G ↔ ⟨w, .iri p, o⟩ ∈ G
 
+/-- `r` reifies the triple of the focus node, the path and a value: `r rdf:reifies <<( x p v )>>`
+in the data graph, for a predicate path `p`. -/
+def Reifies (path : Option Path) (x v r : Term) : Prop :=
+  ∃ p, path = some (.pred p) ∧ ⟨r, .iri rdf.reifies, .triple x (.iri p) v⟩ ∈ G
+
 -- @tg: implements:: [[openspec:shacl12-core#Property pairs over paths]]
 /-- A component that refers to no shape holds at a focus node (§4), given the shape's path. -/
 def LocalHolds (path : Option Path) : LocalComp → Term → Prop
@@ -105,6 +110,10 @@ def CompHolds (path : Option Path) : Component → Term → Prop
       (∀ y ∈ l, VN G path x y ∧ Conforms s y ∧ NoneConform sibs y) ∧ n ≤ l.length
   | .qualifiedMax s n sibs, x => ∀ l : List Term, l.Nodup →
       (∀ y ∈ l, VN G path x y ∧ Conforms s y ∧ NoneConform sibs y) → l.length ≤ n
+  | .someValue s, x => ∃ v, VN G path x v ∧ Conforms s v
+  | .memberShape s, x => ∀ v, VN G path x v → ∃ ms, ListOf G v ms ∧ ∀ m ∈ ms, Conforms s m
+  | .reifierShape s required, x => ∀ v, VN G path x v →
+      (∀ r, Reifies G path x v r → Conforms s r) ∧ (required = true → ∃ r, Reifies G path x v r)
 /-- The node conforms to every shape (`sh:and`). -/
 def AllConform : List Shape → Term → Prop
   | [], _ => True

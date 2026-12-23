@@ -18,15 +18,8 @@ misc/severity-003 pending
 misc/severity-004 severity-default
 misc/severity-005 severity-default
 misc/severity-006 pending
-node/memberShape-001 pending
 property/defaultValue-001 pending
-property/memberShape-001 pending
-property/reifierShape-001 pending
-property/reifierShape-002 pending
-property/reifierShape-003 pending
 property/singleLine-001 at-risk
-property/someValue-001 pending
-property/someValue-002 pending
 property/values-001 pending
 targets/shape-001 pending
 targets/targetClassImplicit-002 pending

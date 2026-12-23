@@ -112,6 +112,9 @@ inductive Component where
   | property (s : Shape)
   | qualifiedMin (s : Shape) (n : Nat) (siblings : List Shape)
   | qualifiedMax (s : Shape) (n : Nat) (siblings : List Shape)
+  | someValue (s : Shape)
+  | memberShape (s : Shape)
+  | reifierShape (s : Shape) (required : Bool)
 end
 
 instance : Inhabited Shape := ⟨.mk (.iri default) none [] [] false (.iri sh.Violation) []⟩
@@ -247,4 +250,7 @@ def Component.iri : Component → IRI
   | .node _ => cc "Node"
   | .property _ => cc "Property"
   | .qualifiedMin .. => cc "QualifiedMinCount"
-  | .qualifiedMax .. => cc "QualifiedMaxCount"end LeanRDF.Shacl
+  | .qualifiedMax .. => cc "QualifiedMaxCount"
+  | .someValue _ => cc "SomeValue"
+  | .memberShape _ => cc "MemberShape"
+  | .reifierShape .. => cc "ReifierShape"end LeanRDF.Shacl

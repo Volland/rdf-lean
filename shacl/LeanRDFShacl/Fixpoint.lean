@@ -79,9 +79,15 @@ def CompHoldsR (P N : Term → Nat → Prop) (path : Option Path) : RComponent �
       (∀ y ∈ l, VN G path x y ∧ P y j ∧ ∀ k ∈ sibs, ¬ N y k) ∧ n ≤ l.length
   | .qualifiedMax j n sibs, x => ∀ l : List Term, l.Nodup →
       (∀ y ∈ l, VN G path x y ∧ N y j ∧ ∀ k ∈ sibs, ¬ P y k) → l.length ≤ n
+  | .someValue j, x => ∃ v, VN G path x v ∧ P v j
+  | .memberShape j, x => ∀ v, VN G path x v → ∃ ms, ListOf G v ms ∧ ∀ m ∈ ms, P m j
+  | .reifierShape j required, x => ∀ v, VN G path x v →
+      (∀ r, Reifies G path x v r → P r j) ∧ (required = true → ∃ r, Reifies G path x v r)
 
 /-- The nodes a component reads a referenced shape at, from a focus node. -/
 def ReadsAt (path : Option Path) : RComponent → Term → Term → Prop
+  | .memberShape _, x, m => ∃ v, VN G path x v ∧ ∃ ms, ListOf G v ms ∧ m ∈ ms
+  | .reifierShape _ _, x, r => ∃ v, VN G path x v ∧ Reifies G path x v r
   | _, x, v => VN G path x v
 
 variable {G}
@@ -141,6 +147,17 @@ theorem CompHoldsR.mono_on {P N P' N' : Term → Nat → Prop} {path : Option Pa
     exact ⟨h1, hN y h1 j (neg_of (by simp [RComp.refs])) h2, fun k hk hk' =>
       h3 k hk (hP y h1 k (pos_of (by simp [RComp.refs, hk])) hk')⟩
   | loc => exact h
+  | someValue j =>
+    obtain ⟨v, hv, hp⟩ := h
+    exact ⟨v, hv, hP v hv j (pos_of (by simp [RComp.refs])) hp⟩
+  | memberShape j =>
+    intro v hv
+    obtain ⟨ms, hl, hm⟩ := h v hv
+    exact ⟨ms, hl, fun m hmm => hP m ⟨v, hv, ms, hl, hmm⟩ j (pos_of (by simp [RComp.refs])) (hm m hmm)⟩
+  | reifierShape j required =>
+    intro v hv
+    obtain ⟨h1, h2⟩ := h v hv
+    exact ⟨fun r hr => hP r ⟨v, hv, hr⟩ j (pos_of (by simp [RComp.refs])) (h1 r hr), h2⟩
 
 end
 

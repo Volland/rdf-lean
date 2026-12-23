@@ -252,6 +252,16 @@ private def propertiesByClass : List (Term × IRI) :=
       else pure []
     for m in o sh.qualifiedMinCount do comps := comps.push (.qualifiedMin qs (← natOf m) sibs)
     for m in o sh.qualifiedMaxCount do comps := comps.push (.qualifiedMax qs (← natOf m) sibs)
+  for s in o sh.someValue do comps := comps.push (.someValue (← sub s))
+  for s in o sh.memberShape do comps := comps.push (.memberShape (← sub s))
+  let required ← flagOf (o sh.reificationRequired)
+  if (o sh.reifierShape).isEmpty && !(o sh.reificationRequired).isEmpty then
+    throw s!"{n.toNTriples} has sh:reificationRequired and no sh:reifierShape"
+  for s in o sh.reifierShape do
+    unless deactivated do
+      unless (match path with | some (.pred _) => true | _ => false) do
+        throw s!"{n.toNTriples} has sh:reifierShape and no sh:path that is an IRI"
+    comps := comps.push (.reifierShape (← sub s) required)
   let byTypes := (o sh.closed).contains (.iri sh.ByTypes)
   let closed ← if byTypes then pure true else flagOf (o sh.closed)
   if closed then
@@ -285,6 +295,9 @@ def RComp.toComponent : RComp Shape → Component
   | .property s => .property s
   | .qualifiedMin s n sibs => .qualifiedMin s n sibs
   | .qualifiedMax s n sibs => .qualifiedMax s n sibs
+  | .someValue s => .someValue s
+  | .memberShape s => .memberShape s
+  | .reifierShape s required => .reifierShape s required
 
 -- @tg: implements:: [[openspec:shacl-core#Shapes]]
 /-- Read the shape at node `n`; `stack` holds the shapes being read, to reject recursion. -/

@@ -24,9 +24,9 @@
 
 ## 4. Shape references
 
-- [ ] 4.1 `sh:someValue`, `sh:memberShape`: tree and schema semantics, positive edges, `violOp_mono`, `violOp_anti`, agreement; verified by tests `someValue-001`, `someValue-002`, `memberShape-001`
-- [ ] 4.2 `sh:reifierShape` with `sh:reificationRequired`; verified by the scenarios of *Reifier shapes* and tests `reifierShape-001` to `-003`
-- [ ] 4.3 Recursion through a reifier shape; verified by its scenario
+- [x] 4.1 `sh:someValue`, `sh:memberShape`: tree and schema semantics, positive edges, `violOp_mono`, `violOp_anti`, agreement; verified by tests `someValue-001`, `someValue-002`, `memberShape-001`
+- [x] 4.2 `sh:reifierShape` with `sh:reificationRequired`; verified by the scenarios of *Reifier shapes* and tests `reifierShape-001` to `-003`
+- [x] 4.3 Recursion through a reifier shape; verified by its scenario
 - [ ] 4.4 `schemaConforms_conservative`; verified by an axiom pin
 - [ ] 4.5 `#print axioms` pins and `trust/theorems.json`; verified by the trust CI job
 

@@ -111,6 +111,47 @@ theorem allowedB_iff {allowed : List IRI} {p : Term} :
 theorem if_nil {c : Prop} [Decidable c] {r : Result} : (if c then [r] else []) = [] ↔ ¬ c := by
   by_cases h : c <;> simp [h]
 
+theorem unless_nil {b : Bool} {r : Result} : (if b = true then [] else [r]) = [] ↔ b = true := by
+  cases b <;> simp
+
+theorem mem_reifiersX {path : Option Path} {x v r : Term} :
+    r ∈ reifiersX X path x v ↔ Reifies G path x v r := by
+  unfold reifiersX Reifies
+  split
+  · rename_i p
+    simp only [uniqF_eq, mem_uniq, List.mem_map, List.mem_filter, X.byObj_eq, Graph.mem_toList,
+      beq_iff_eq, Option.some.injEq, Path.pred.injEq]
+    constructor
+    · rintro ⟨⟨s, p', o⟩, ⟨⟨ht, ho⟩, hp⟩, rfl⟩
+      simp only at ho hp
+      subst ho hp
+      exact ⟨p, rfl, ht⟩
+    · rintro ⟨q, rfl, ht⟩
+      exact ⟨_, ⟨⟨ht, rfl⟩, rfl⟩, rfl⟩
+  · rename_i h
+    refine iff_of_false List.not_mem_nil fun ⟨p, hp, _⟩ => ?_
+    exact h p hp
+
+theorem reifierVals_nil {path : Option Path} {required : Bool} {ok : Term → Bool} {x : Term} :
+    reifierVals X path required ok x = [] ↔ ∀ v, VN G path x v →
+      (∀ r, Reifies G path x v r → ok r = true) ∧ (required = true → ∃ r, Reifies G path x v r) := by
+  have one : ∀ v, ((reifiersX X path x v).filter fun r => !ok r).map (fun _ => v) ++
+        (if required && (reifiersX X path x v).isEmpty then [v] else []) = [] ↔
+      (∀ r, Reifies G path x v r → ok r = true) ∧ (required = true → ∃ r, Reifies G path x v r) := by
+    intro v
+    rw [List.append_eq_nil_iff, List.map_eq_nil_iff, List.filter_eq_nil_iff]
+    refine and_congr (by simp [mem_reifiersX]) ?_
+    simp only [← mem_reifiersX X]
+    cases required
+    · simp
+    · cases reifiersX X path x v with
+      | nil => simp
+      | cons a l => simp
+  unfold reifierVals
+  rw [List.flatMap_eq_nil_iff]
+  exact ⟨fun h v hv => (one v).1 (h v ((mem_vals X).2 hv)),
+    fun h v hv => (one v).2 (h v ((mem_vals X).1 hv))⟩
+
 theorem mem_targetNodes {tg : Target} {x : Term} : x ∈ targetNodes X tg ↔ TargetHolds G tg x := by
   cases tg with
   | node t => simp [targetNodes, TargetHolds]
@@ -176,6 +217,17 @@ theorem ListOf.length_le {v : Term} {ms : List Term} (h : ListOf G v ms) :
   obtain ⟨ns, hl, hn, hs, -⟩ := h.nodes
   have := List.Nodup.length_le_of_subset hn hs
   rw [List.length_map] at this; omega
+
+theorem ListOf.mem_terms {v : Term} {ms : List Term} (h : ListOf G v ms) :
+    ∀ m ∈ ms, m ∈ graphTerms G := by
+  induction h with
+  | nil _ _ => exact fun m hm => absurd hm List.not_mem_nil
+  | @cons v f r ms _ hf _ _ ih =>
+    intro m hm
+    rcases List.mem_cons.1 hm with rfl | hm
+    · exact List.mem_flatMap.2 ⟨_, Graph.mem_toList.2 ((hf _).2 rfl),
+        List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)⟩
+    · exact ih m hm
 
 theorem only_iff {p : IRI} {v f : Term} (h : valueNodesX X (.pred p) v = [f]) :
     ∀ o, ⟨v, .iri p, o⟩ ∈ G ↔ o = f := fun o => by
@@ -428,6 +480,20 @@ theorem compResults_nil (k : Ctx) : ∀ (c : Component) (x : Term),
     refine count_le ((vals_nodup X _ _).sublist List.filter_sublist) (fun y => ?_) n
     rw [List.mem_filter, mem_vals X, Bool.and_eq_true, List.isEmpty_iff, results_nil s y,
       noneOk_iff sibs y]
+  | .someValue s, x => by
+    rw [compResults, CompHolds, unless_nil, List.any_eq_true]
+    exact exists_congr fun v => by rw [mem_vals X, List.isEmpty_iff, results_nil s v]
+  | .memberShape s, x => by
+    rw [compResults, CompHolds]
+    exact filter_vals X fun v => by
+      rw [Bool.not_eq_false', listX_any]
+      exact exists_congr fun ms => and_congr_right fun _ => by
+        rw [List.all_eq_true]
+        exact forall₂_congr fun m _ => by rw [List.isEmpty_iff, results_nil s m]
+  | .reifierShape s required, x => by
+    rw [compResults, CompHolds, List.map_eq_nil_iff, reifierVals_nil]
+    exact forall₂_congr fun v _ => and_congr_left' (forall₂_congr fun r _ => by
+      rw [List.isEmpty_iff, results_nil s r])
 theorem allOk_iff : ∀ (ss : List Shape) (v : Term), allOk X ss v = true ↔ AllConform G ss v
   | [], v => by simp [allOk, AllConform]
   | s :: ss, v => by
@@ -487,6 +553,9 @@ theorem compResults_own {k : Ctx} {c : Component} {x : Term} {r : Result}
   all_goals first
     | (obtain ⟨_, _, rfl⟩ := List.mem_map.1 h; exact ⟨rfl, rfl, rfl⟩)
     | (split at h
+       · exact absurd h List.not_mem_nil
+       · rw [List.mem_singleton] at h; subst h; exact ⟨rfl, rfl, rfl⟩)
+    | (split at h
        · rw [List.mem_singleton] at h; subst h; exact ⟨rfl, rfl, rfl⟩
        · exact absurd h List.not_mem_nil)
 
@@ -532,6 +601,9 @@ theorem compResults_sound (k : Ctx) (P : Shape) (hid : P.id = k.id) (hpath : P.p
   | .node _, hc, _, _, h => own X hid hpath hc (fun _ e => by cases e) h
   | .qualifiedMin .., hc, _, _, h => own X hid hpath hc (fun _ e => by cases e) h
   | .qualifiedMax .., hc, _, _, h => own X hid hpath hc (fun _ e => by cases e) h
+  | .someValue _, hc, _, _, h => own X hid hpath hc (fun _ e => by cases e) h
+  | .memberShape _, hc, _, _, h => own X hid hpath hc (fun _ e => by cases e) h
+  | .reifierShape .., hc, _, _, h => own X hid hpath hc (fun _ e => by cases e) h
 end
 
 end

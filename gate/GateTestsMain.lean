@@ -61,7 +61,7 @@ def unsupportedShapes : IO (List String) := do
   let reason := ((field out "reason").bind (·.getStr? |>.toOption)).getD ""
   return expect "unsupported shapes admit nothing" (code == 3 &&
     field out "verdict" == some (.str "input-error") &&
-    (reason.splitOn "shacl#reifi").length > 1) out
+    (reason.splitOn "shacl#singleLine").length > 1) out
 
 -- @tg: verifies:: [[openspec:write-gate#Consistency policy#Require-model without a model]] {level: e2e}
 def requireModel : IO (List String) := do

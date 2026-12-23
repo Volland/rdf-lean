@@ -159,6 +159,25 @@ theorem compRep_good : ∀ (c : Component) (rc : RComponent), CompRep σ rc c �
     have a := listRep_good sibs _ h3
     simp only [CompHolds, CompHoldsR]
     exact ⟨by simp only [C1, C2, g2, agree_none a.1], by simp only [C1, C2, g1, agree_none a.2]⟩
+  | .someValue s, rc, h, path, x => by
+    cases rc <;> simp only [CompRep] at h
+    have g := rep_good s _ h
+    have g1 : ∀ v, Conforms G s v ↔ ¬ certain G σ v _ := fun v => by rw [(g v).1, Classical.not_not]
+    have g2 : ∀ v, Conforms G s v ↔ ¬ possible G σ v _ := fun v => by rw [(g v).2, Classical.not_not]
+    exact ⟨by simp only [CompHolds, CompHoldsR, g1], by simp only [CompHolds, CompHoldsR, g2]⟩
+  | .memberShape s, rc, h, path, x => by
+    cases rc <;> simp only [CompRep] at h
+    have g := rep_good s _ h
+    have g1 : ∀ v, Conforms G s v ↔ ¬ certain G σ v _ := fun v => by rw [(g v).1, Classical.not_not]
+    have g2 : ∀ v, Conforms G s v ↔ ¬ possible G σ v _ := fun v => by rw [(g v).2, Classical.not_not]
+    exact ⟨by simp only [CompHolds, CompHoldsR, g1], by simp only [CompHolds, CompHoldsR, g2]⟩
+  | .reifierShape s required, rc, h, path, x => by
+    cases rc <;> simp only [CompRep] at h
+    obtain ⟨h, rfl⟩ := h
+    have g := rep_good s _ h
+    have g1 : ∀ v, Conforms G s v ↔ ¬ certain G σ v _ := fun v => by rw [(g v).1, Classical.not_not]
+    have g2 : ∀ v, Conforms G s v ↔ ¬ possible G σ v _ := fun v => by rw [(g v).2, Classical.not_not]
+    exact ⟨by simp only [CompHolds, CompHoldsR, g1], by simp only [CompHolds, CompHoldsR, g2]⟩
   | .loc c, rc, h, path, x => by
     cases rc <;> simp only [CompRep] at h
     subst h; exact ⟨Iff.rfl, Iff.rfl⟩
@@ -263,6 +282,12 @@ theorem compRep_mono (hσ : Sub σ σ') : ∀ (c : Component) (rc : RComponent),
   | .qualifiedMax s n ss, rc, h => by
     cases rc <;> simp only [CompRep] at h ⊢
     exact ⟨rep_mono hσ s _ h.1, h.2.1, listRep_mono hσ ss _ h.2.2⟩
+  | .someValue s, rc, h => by
+    cases rc <;> simp only [CompRep] at h ⊢; exact rep_mono hσ s _ h
+  | .memberShape s, rc, h => by
+    cases rc <;> simp only [CompRep] at h ⊢; exact rep_mono hσ s _ h
+  | .reifierShape s _, rc, h => by
+    cases rc <;> simp only [CompRep] at h ⊢; exact ⟨rep_mono hσ s _ h.1, h.2⟩
   | .loc _, rc, h => by cases rc <;> simp only [CompRep] at h ⊢; exact h
 theorem listRep_mono (hσ : Sub σ σ') : ∀ (ss : List Shape) (js : List Nat),
     ListRep σ js ss → ListRep σ' js ss
@@ -392,6 +417,16 @@ theorem flatComp_spec : ∀ (c : Component) (acc : FlatAcc), FlatInv acc →
     exact SpecRest.map (Q := fun σ rc => CompRep σ rc (.qualifiedMax s n ss))
       (fun (bc : Nat × List Nat) => RComp.qualifiedMax bc.1 n bc.2)
       (fun _ _ hb => ⟨hb.1, rfl, hb.2⟩) (SpecRest.chain (fun b hs hb => rep_mono hs s b hb) h h')
+  | .someValue s, acc, hi => by
+    simp only [flatComp]
+    exact SpecRest.map RComp.someValue (fun _ _ hb => hb) (flatShape_spec false s acc hi).rest
+  | .memberShape s, acc, hi => by
+    simp only [flatComp]
+    exact SpecRest.map RComp.memberShape (fun _ _ hb => hb) (flatShape_spec false s acc hi).rest
+  | .reifierShape s required, acc, hi => by
+    simp only [flatComp]
+    exact SpecRest.map (Q := fun σ rc => CompRep σ rc (.reifierShape s required))
+      (fun j => RComp.reifierShape j required) (fun _ _ hb => ⟨hb, rfl⟩) (flatShape_spec false s acc hi).rest
   | .loc _, acc, hi => SpecRest.same hi rfl
 theorem flatList_spec : ∀ (ss : List Shape) (acc : FlatAcc), FlatInv acc →
     SpecRest acc (fun σ js => ListRep σ js ss) (flatList acc ss)

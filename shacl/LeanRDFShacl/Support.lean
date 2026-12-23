@@ -43,7 +43,8 @@ def readProperties : List IRI :=
    sh.not, sh.and, sh.or, sh.xone, sh.node, sh.property,
    sh.qualifiedValueShape, sh.qualifiedMinCount, sh.qualifiedMaxCount,
    sh.qualifiedValueShapesDisjoint, sh.closed, sh.ignoredProperties, sh.hasValue, sh.in,
-   sh.minListLength, sh.maxListLength, sh.uniqueMembers, sh.uniqueValuesFor]
+   sh.minListLength, sh.maxListLength, sh.uniqueMembers, sh.uniqueValuesFor,
+   sh.someValue, sh.memberShape, sh.reifierShape, sh.reificationRequired]
 
 /-- Properties of a shape that do not affect validation: those of SHACL §2.3.2 and the
 annotations SHACL 1.2 Core §6.11 adds. -/
@@ -55,7 +56,8 @@ def nonValidating : List IRI :=
 SHACL's syntax rules call the shape ill-formed. -/
 def singleValued : List IRI :=
   [sh.severity, sh.datatype, sh.nodeKind, sh.flags, sh.closed, sh.uniqueLang,
-   sh.qualifiedValueShapesDisjoint, sh.uniqueMembers]
+   sh.qualifiedValueShapesDisjoint, sh.uniqueMembers,
+   sh.reificationRequired]
 
 /-- The targets and constraint parameters: a node with one of them is a shape (SHACL 1.2 §2),
 typed or not. -/

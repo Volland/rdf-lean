@@ -134,4 +134,86 @@ private def people (closed : String) : String :=
     sh:targetNode ex:x . ex:B a rdfs:Class, sh:NodeShape ; rdfs:subClassOf ex:A ;
     sh:property [ sh:path ex:p ] ." "ex:x a ex:A ; ex:p 1 ." []
 
+/-! ## Some value conforms -/
+
+private def duck : String := "ex:S sh:targetNode ex:a, ex:b ; sh:property [ sh:path ex:tends ; sh:someValue [ sh:class ex:Duck ] ] ."
+
+-- @tg: verifies:: [[openspec:shacl12-core#Some value conforms#One conforming value is enough]] {level: unit}
+#guard reports duck "ex:d a ex:Duck . ex:a ex:tends ex:d, ex:goat . ex:b ex:tends ex:goat ."
+  [("SomeValue", "")]
+
+-- @tg: verifies:: [[openspec:shacl12-core#Some value conforms#No value does not conform]] {level: unit}
+#guard reports "ex:S sh:targetNode ex:a ; sh:property [ sh:path ex:tends ; sh:someValue [ sh:class ex:Duck ] ] ."
+  "" [("SomeValue", "")]
+
+/-! ## List components: the member shape -/
+
+private def members : String := "ex:S sh:targetNode ex:a ; sh:property [ sh:path ex:l ; sh:memberShape [ sh:nodeKind sh:IRI ] ] ."
+
+-- @tg: verifies:: [[openspec:shacl12-core#List components#A member violates the member shape]] {level: unit}
+#guard reports "ex:S sh:targetNode \"x\" ; sh:memberShape [ sh:nodeKind sh:IRI ] ." "" [("MemberShape", "\"x\"")]
+#guard reports members "ex:a ex:l ( ex:Alice ex:Bob ) ." []
+#guard reports members "ex:a ex:l \"x\" ." [("MemberShape", "\"x\"")]
+
+/-! ## Reifier shapes -/
+
+private def sourced (required : String) : String :=
+  s!"ex:S sh:targetNode ex:alice ; sh:property [ sh:path ex:age ; sh:reifierShape ex:Sourced {required} ] . \
+     ex:Sourced a sh:NodeShape ; sh:property [ sh:path ex:source ; sh:minCount 1 ] ."
+
+private def age (n : Nat) : String := s!"\"{n}\"^^<http://www.w3.org/2001/XMLSchema#integer>"
+
+-- @tg: verifies:: [[openspec:shacl12-core#Reifier shapes#A claim without a source is reported]] {level: unit}
+#guard reports (sourced "") "ex:alice ex:age 30 {| ex:date \"2026-12-23\" |} ." [("ReifierShape", age 30)]
+
+-- @tg: verifies:: [[openspec:shacl12-core#Reifier shapes#Every reifier must conform]] {level: unit}
+#guard reports (sourced "")
+  "ex:alice ex:age 30 . ex:r1 rdf:reifies <<( ex:alice ex:age 30 )>> ; ex:source ex:d . \
+   ex:r2 rdf:reifies <<( ex:alice ex:age 30 )>> ." [("ReifierShape", age 30)]
+
+-- @tg: verifies:: [[openspec:shacl12-core#Required reification#A bare claim is reported when reification is required]] {level: unit}
+#guard reports (sourced "; sh:reificationRequired true") "ex:alice ex:age 30 ." [("ReifierShape", age 30)]
+#guard reports (sourced "") "ex:alice ex:age 30 ." []
+
+-- @tg: verifies:: [[openspec:shacl12-core#Required reification#Required reification without a shape is refused]] {level: unit}
+#guard refused "ex:S sh:targetNode ex:x ; sh:property [ sh:path ex:p ; sh:reificationRequired true ] ."
+  "sh:reificationRequired"
+
+#guard refused "ex:S sh:targetNode ex:x ; sh:reifierShape [] ." "no sh:path that is an IRI"
+#guard refused "ex:S sh:targetNode ex:x ; sh:property [ sh:path [ sh:inversePath ex:p ] ; sh:reifierShape [] ] ."
+  "no sh:path that is an IRI"
+
+/-! ## Recursion through a reifier shape -/
+
+private def provenance : String :=
+  "ex:Claim sh:targetNode ex:a ; sh:property [ sh:path ex:source ; sh:reifierShape ex:Provenance ;
+     sh:reificationRequired true ] .
+   ex:Provenance a sh:NodeShape ; sh:property [ sh:path ex:source ; sh:reifierShape ex:Provenance ;
+     sh:reificationRequired true ] ."
+
+/-- Two claims, each reified, whose reifiers give each other as sources. -/
+private def cycle : String :=
+  "ex:a ex:source ex:b . ex:r1 rdf:reifies <<( ex:a ex:source ex:b )>> ; ex:source ex:c .
+   ex:r2 rdf:reifies <<( ex:r1 ex:source ex:c )>> ; ex:source ex:d .
+   ex:r3 rdf:reifies <<( ex:r2 ex:source ex:d )>> ."
+
+-- a cycle: the reifier of the last claim is the first reifier
+private def closedCycle : String :=
+  "ex:a ex:source ex:b . ex:r1 rdf:reifies <<( ex:a ex:source ex:b )>> ; ex:source ex:c .
+   ex:r2 rdf:reifies <<( ex:r1 ex:source ex:c )>> ; ex:source ex:e .
+   ex:r1 rdf:reifies <<( ex:r2 ex:source ex:e )>> ."
+
+/-- The schema is stratified, and the report has no undetermined focus node. -/
+private def decided (shapes data : String) (conforms : Bool) : Bool :=
+  match readSchema (ttl shapes) with
+  | .error _ => false
+  | .ok σ =>
+    let rep := validateSchema (ttl data) σ
+    σ.stratify?.isSome && rep.undetermined.isEmpty && rep.conforms == conforms
+
+-- @tg: verifies:: [[openspec:shacl12-core#Theorems keep their statements#Recursion through a reifier shape]] {level: unit}
+#guard decided provenance closedCycle true
+#guard decided provenance cycle true
+#guard decided provenance "ex:a ex:source ex:b ." false
+
 end LeanRDF.Shacl.Tests12

@@ -33,6 +33,8 @@ def oneB (pB nB : Term → Nat → Bool) : List Nat → Term → Bool
   | [], _ => false
   | j :: js, v => (pB v j && js.all (fun k => !nB v k)) || (!nB v j && oneB pB nB js v)
 
+-- @tg: implements:: [[openspec:shacl12-core#Some value conforms]]
+-- @tg: implements:: [[openspec:shacl12-core#List components]]
 -- @tg: implements:: [[openspec:shacl-core#Proven schema validator]]
 /-- The results of a component at a focus node, conformance to a referenced shape being read
 from `pB` at positive occurrences and `nB` at negative ones. For `sh:property` it gives one
@@ -62,6 +64,15 @@ def compResultsR (k : Ctx) (pB nB : Term → Nat → Bool) : RComponent → Term
   | .qualifiedMax j n sibs, x =>
     if n < ((vals X k.path x).filter fun v => nB v j && sibs.all (fun l => !pB v l)).length
     then [k.mk' x none (.qualifiedMax j n sibs : RComponent).iri] else []
+  | .someValue j, x =>
+    if (vals X k.path x).any fun v => pB v j then []
+    else [k.mk' x none (.someValue j : RComponent).iri]
+  | .memberShape j, x =>
+    ((vals X k.path x).filter fun v => !(listX X v).any fun ms => ms.all fun m => pB m j).map fun v =>
+      k.mk' x (some v) (.memberShape j : RComponent).iri
+  | .reifierShape j required, x =>
+    (reifierVals X k.path required (fun r => pB r j) x).map fun v =>
+      k.mk' x (some v) (.reifierShape j required : RComponent).iri
 
 /-- What a schema shape contributes to its results. -/
 def RShape.ctx (r : RShape) : Ctx := ⟨r.id, r.path, r.severity, r.messages⟩
@@ -146,6 +157,8 @@ def pairsX : List (Term × Nat) := (domainX X σ).flatMap fun x => (List.range �
 
 /-- The nodes a component reads a referenced shape at, computed (`ReadsAt`). -/
 def readNodes (path : Option Path) : RComponent → Term → List Term
+  | .memberShape _, x => (vals X path x).flatMap fun v => (listX X v).getD []
+  | .reifierShape _ _, x => (vals X path x).flatMap (reifiersX X path x)
   | _, x => vals X path x
 
 /-- The pairs the typing of `(x, i)` reads: each shape a component of `i` refers to, at each

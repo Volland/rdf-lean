@@ -58,6 +58,16 @@ theorem compResultsR_nil (k : Ctx) (pB nB : Term → Nat → Bool) : ∀ (c : RC
     rw [compResultsR, CompHoldsR, if_nil, Nat.not_lt]
     refine count_le ((vals_nodup X _ _).sublist List.filter_sublist) (fun y => ?_) n
     simp [List.mem_filter, mem_vals X, List.all_eq_true]
+  | .someValue j, x => by
+    rw [compResultsR, CompHoldsR, unless_nil, List.any_eq_true]
+    exact exists_congr fun v => by rw [mem_vals X]
+  | .memberShape j, x => by
+    rw [compResultsR, CompHoldsR]
+    exact filter_vals X fun v => by
+      rw [Bool.not_eq_false', listX_any]
+      exact exists_congr fun ms => and_congr_right fun _ => by rw [List.all_eq_true]
+  | .reifierShape j required, x => by
+    rw [compResultsR, CompHoldsR, List.map_eq_nil_iff, reifierVals_nil]
 
 /-- A component's results name the shape, the component and the focus node. -/
 theorem compResultsR_own {k : Ctx} {pB nB : Term → Nat → Bool} {c : RComponent} {x : Term}
@@ -404,15 +414,33 @@ theorem lt_bound {i j : Nat} {p : Polarity} {c : RComponent} (hc : c ∈ (σ.get
 
 theorem mem_readNodes {path : Option Path} {c : RComponent} {x v : Term} :
     v ∈ readNodes X path c x ↔ ReadsAt G path c x v := by
-  simp only [readNodes, ReadsAt, mem_vals]
+  have members : ∀ w, v ∈ (listX X w).getD [] ↔ ∃ ms, ListOf G w ms ∧ v ∈ ms := by
+    intro w
+    cases e : listX X w with
+    | none =>
+      refine iff_of_false List.not_mem_nil fun ⟨ms, h, _⟩ => ?_
+      rw [(listX_iff X).2 h] at e; cases e
+    | some ms =>
+      exact ⟨fun hv => ⟨ms, (listX_iff X).1 e, hv⟩, fun ⟨ms', h, hv⟩ =>
+        ((listX_iff X).1 e).det h ▸ hv⟩
+  cases c <;> simp only [readNodes, ReadsAt, mem_vals, List.mem_flatMap, members, mem_reifiersX]
 
 /-- A component reads shapes at its focus node or at terms of the data graph. -/
 theorem ReadsAt.ends {path : Option Path} {c : RComponent} {x v : Term}
     (h : ReadsAt G path c x v) : x = v ∨ v ∈ graphTerms G := by
-  simp only [ReadsAt] at h
-  cases path with
-  | none => exact .inl (Eq.symm h)
-  | some p => exact h.ends.imp id And.right
+  have value : ∀ w, VN G path x w → x = w ∨ w ∈ graphTerms G := by
+    intro w hw
+    cases path with
+    | none => exact .inl (Eq.symm hw)
+    | some p => exact hw.ends.imp id And.right
+  cases c with
+  | memberShape j =>
+    obtain ⟨w, -, ms, hl, hm⟩ := h
+    exact .inr (hl.mem_terms _ hm)
+  | reifierShape j required =>
+    obtain ⟨w, -, p, -, hr⟩ := h
+    exact .inr (List.mem_flatMap.2 ⟨_, Graph.mem_toList.2 hr, List.mem_cons_self⟩)
+  | _ => exact value v h
 
 theorem mem_depsX {x v : Term} {i j : Nat} :
     (v, j) ∈ depsX X σ (x, i) ↔
@@ -581,7 +609,7 @@ theorem resultsR_sound (X : GIdx G) (σ : Schema) {U : List (Term × Nat)} (hU :
         obtain ⟨w, hw, hr⟩ := List.mem_flatMap.1 hr
         rw [List.mem_filter, Bool.and_eq_true] at hw
         have hwl : (w, l) ∈ U :=
-          hU v j hv _ hcc w (by simpa [ReadsAt] using (mem_vals X).1 hw.1) l .pos (by simp [RComp.refs])
+          hU v j hv _ hcc w ((mem_vals X).1 hw.1) l .pos (by simp [RComp.refs])
         exact resultsR_sound X σ hU hc hp n _ w l hwl hw.2.1 hr
       | _ => exact own _ hcc hr
 

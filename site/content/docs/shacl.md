@@ -103,7 +103,7 @@ All 98 W3C SHACL Core tests pass, and the skip list is empty.
 
 ## Not supported
 
-A shape that uses something LeanRDF does not implement is an **input error** (exit 3) that names the shape and the property. It is never validated without the constraint, because the report would then be a theorem about other shapes than yours. This covers SHACL 1.2 parameters such as `sh:reifierShape`, SPARQL constraints, parameters of constraint components your shapes graph declares, `sh:entailment`, and misspelt properties such as `sh:minCuont`. To keep such a constraint in the file, put it in a shape with `sh:deactivated true`. Annotations (`sh:name`, `sh:description`, `sh:order`, `sh:group`, `sh:defaultValue`) are read and do not affect validation.
+A shape that uses something LeanRDF does not implement is an **input error** (exit 3) that names the shape and the property. It is never validated without the constraint, because the report would then be a theorem about other shapes than yours. This covers SHACL 1.2 parameters such as `sh:singleLine`, SPARQL constraints, parameters of constraint components your shapes graph declares, `sh:entailment`, and misspelt properties such as `sh:minCuont`. To keep such a constraint in the file, put it in a shape with `sh:deactivated true`. Annotations (`sh:name`, `sh:description`, `sh:order`, `sh:group`, `sh:defaultValue`) are read and do not affect validation.
 
 An **ill-formed shape** is an input error too when reading it would lose a constraint or pick one of several values:
 

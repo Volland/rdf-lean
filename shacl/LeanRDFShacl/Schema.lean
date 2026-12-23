@@ -34,6 +34,9 @@ inductive RComp (ρ : Type) where
   | property (s : ρ)
   | qualifiedMin (s : ρ) (n : Nat) (siblings : List ρ)
   | qualifiedMax (s : ρ) (n : Nat) (siblings : List ρ)
+  | someValue (s : ρ)
+  | memberShape (s : ρ)
+  | reifierShape (s : ρ) (required : Bool)
   deriving Inhabited
 
 -- @tg: implements:: [[openspec:shacl-core#Shape schemas]]
@@ -76,6 +79,9 @@ def map (f : ρ → σ) : RComp ρ → RComp σ
   | .property s => .property (f s)
   | .qualifiedMin s n sibs => .qualifiedMin (f s) n (sibs.map f)
   | .qualifiedMax s n sibs => .qualifiedMax (f s) n (sibs.map f)
+  | .someValue s => .someValue (f s)
+  | .memberShape s => .memberShape (f s)
+  | .reifierShape s required => .reifierShape (f s) required
 
 /-- Replace each reference, in a monad. -/
 def mapM {m : Type → Type} [Monad m] (f : ρ → m σ) : RComp ρ → m (RComp σ)
@@ -88,10 +94,13 @@ def mapM {m : Type → Type} [Monad m] (f : ρ → m σ) : RComp ρ → m (RComp
   | .property s => return .property (← f s)
   | .qualifiedMin s n sibs => return .qualifiedMin (← f s) n (← sibs.mapM f)
   | .qualifiedMax s n sibs => return .qualifiedMax (← f s) n (← sibs.mapM f)
+  | .someValue s => return .someValue (← f s)
+  | .memberShape s => return .memberShape (← f s)
+  | .reifierShape s required => return .reifierShape (← f s) required
 
 /-- The references of a component, each once per occurrence. -/
 def targets : RComp ρ → List ρ
-  | .not s | .node s | .property s => [s]
+  | .not s | .node s | .property s | .someValue s | .memberShape s | .reifierShape s _ => [s]
   | .and ss | .or ss | .xone ss => ss
   | .qualifiedMin s _ sibs | .qualifiedMax s _ sibs => s :: sibs
   | _ => []
@@ -107,6 +116,9 @@ def iri : RComp ρ → IRI
   | .property _ => cc "Property"
   | .qualifiedMin .. => cc "QualifiedMinCount"
   | .qualifiedMax .. => cc "QualifiedMaxCount"
+  | .someValue _ => cc "SomeValue"
+  | .memberShape _ => cc "MemberShape"
+  | .reifierShape .. => cc "ReifierShape"
 
 end RComp
 
@@ -172,6 +184,9 @@ def flatComp (acc : FlatAcc) : Component → FlatAcc × RComponent
     let r := flatShape false acc s
     let r' := flatList r.1 sibs
     (r'.1, .qualifiedMax r.2 n r'.2)
+  | .someValue s => let r := flatShape false acc s; (r.1, .someValue r.2)
+  | .memberShape s => let r := flatShape false acc s; (r.1, .memberShape r.2)
+  | .reifierShape s required => let r := flatShape false acc s; (r.1, .reifierShape r.2 required)
 def flatList (acc : FlatAcc) : List Shape → FlatAcc × List Nat
   | [] => (acc, [])
   | s :: ss =>
@@ -222,6 +237,9 @@ def CompRep (σ : Schema) : RComponent → Component → Prop
   | .property j, .property s => Rep σ j s
   | .qualifiedMin j n js, .qualifiedMin s n' ss => Rep σ j s ∧ n = n' ∧ ListRep σ js ss
   | .qualifiedMax j n js, .qualifiedMax s n' ss => Rep σ j s ∧ n = n' ∧ ListRep σ js ss
+  | .someValue j, .someValue s => Rep σ j s
+  | .memberShape j, .memberShape s => Rep σ j s
+  | .reifierShape j b, .reifierShape s b' => Rep σ j s ∧ b = b'
   | _, _ => False
 def ListRep (σ : Schema) : List Nat → List Shape → Prop
   | [], [] => True
@@ -244,14 +262,15 @@ namespace RComp
 
 -- @tg: implements:: [[openspec:shacl-core#Shape reference polarity]]
 /-- The references of a component with their polarities, one per occurrence: positive in
-`sh:node`, `sh:property`, `sh:and`, `sh:or`, the qualified shape of `sh:qualifiedMinCount` and
+`sh:node`, `sh:property`, `sh:and`, `sh:or`, `sh:someValue`, `sh:memberShape`, `sh:reifierShape`,
+the qualified shape of `sh:qualifiedMinCount` and
 the siblings of `sh:qualifiedMaxCount`; negative in `sh:not`, the qualified shape of
 `sh:qualifiedMaxCount` and the siblings of `sh:qualifiedMinCount`; mixed in `sh:xone`. -/
 def refs : RComponent → List (Nat × Polarity)
   | .not s => [(s, .neg)]
   | .and ss | .or ss => ss.map (·, .pos)
   | .xone ss => ss.map (·, .mixed)
-  | .node s | .property s => [(s, .pos)]
+  | .node s | .property s | .someValue s | .memberShape s | .reifierShape s _ => [(s, .pos)]
   | .qualifiedMin s _ sibs => (s, .pos) :: sibs.map (·, .neg)
   | .qualifiedMax s _ sibs => (s, .neg) :: sibs.map (·, .pos)
   | _ => []

@@ -32,7 +32,6 @@ private def read (src : String) (n : Nat) : Bool :=
 private def shape (body : String) : String := "ex:S a sh:NodeShape ; sh:targetNode ex:a ; " ++ body
 
 -- @tg: verifies:: [[openspec:shacl-core#Unsupported shapes are input errors#A SHACL 1.2 parameter is refused]] {level: unit}
-#guard refused (shape "sh:property ex:P . ex:P sh:path ex:age ; sh:reifierShape ex:R .") "shacl#reifierShape>"
 #guard refused (shape "sh:property ex:P . ex:P sh:path ex:age ; sh:singleLine true .") "shacl#singleLine>"
 
 -- @tg: verifies:: [[openspec:shacl-core#Unsupported shapes are input errors#A SPARQL constraint is refused]] {level: unit}
@@ -126,7 +125,7 @@ private def field (out k : String) : Option Lean.Json :=
   let (code, out) ← runCommand ["validate", "--data", "ShaclTests/data/samples/people.ttl",
     "--shapes", "ShaclTests/data/samples/unsupported-shapes.ttl", "--json"]
   unless code == 3 && field out "verdict" == some (.str "input-error") &&
-      (out.splitOn "shacl#reifierShape>").length == 2 do
+      (out.splitOn "shacl#singleLine>").length == 2 do
     throw (IO.userError s!"exit {code}\n{out}")
 
 -- @tg: verifies:: [[openspec:shacl-core#The verdict counts what it checked#Nothing was checked]] {level: e2e}

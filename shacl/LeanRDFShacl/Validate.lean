@@ -174,6 +174,22 @@ def localResults (k : Ctx) : LocalComp → Term → List Result
       -- at a node shape the value is the focus node itself, and the report leaves it out
       k.mk' x (k.path.map fun _ => v) (LocalComp.uniqueValuesFor props targets).iri
 
+/-- The reifiers of the triple of the focus node, the path and a value (`Reifies`). -/
+def reifiersX (path : Option Path) (x v : Term) : List Term :=
+  match path with
+  | some (.pred p) =>
+    uniqF (((X.byObj.get.getD (.triple x (.iri p) v) []).filter fun t => t.p == .iri rdf.reifies).map (·.s))
+  | _ => []
+
+-- @tg: implements:: [[openspec:shacl12-core#Reifier shapes]]
+-- @tg: implements:: [[openspec:shacl12-core#Required reification]]
+/-- The values `sh:reifierShape` reports: each once per reifier that is not `ok`, and once when
+a required reifier is missing. -/
+def reifierVals (path : Option Path) (required : Bool) (ok : Term → Bool) (x : Term) : List Term :=
+  (vals X path x).flatMap fun v =>
+    let rs := reifiersX X path x v
+    (rs.filter fun r => !ok r).map (fun _ => v) ++ if required && rs.isEmpty then [v] else []
+
 mutual
 -- @tg: implements:: [[openspec:shacl-core#Proven validator]]
 /-- The results of validating a focus node against a shape. -/
@@ -204,6 +220,15 @@ def compResults (k : Ctx) : Component → Term → List Result
   | .qualifiedMax s n sibs, x =>
     if n < ((vals X k.path x).filter fun v => (results s v).isEmpty && noneOk sibs v).length
     then [k.mk' x none (.qualifiedMax s n sibs : Component).iri] else []
+  | .someValue s, x =>
+    if (vals X k.path x).any fun v => (results s v).isEmpty then []
+    else [k.mk' x none (.someValue s : Component).iri]
+  | .memberShape s, x =>
+    ((vals X k.path x).filter fun v => !(listX X v).any fun ms => ms.all fun m => (results s m).isEmpty).map
+      fun v => k.mk' x (some v) (.memberShape s : Component).iri
+  | .reifierShape s required, x =>
+    (reifierVals X k.path required (fun r => (results s r).isEmpty) x).map fun v =>
+      k.mk' x (some v) (.reifierShape s required : Component).iri
 def allOk : List Shape → Term → Bool
   | [], _ => true
   | s :: ss, v => (results s v).isEmpty && allOk ss v
