@@ -371,3 +371,25 @@ The other suites' test libraries are built by the pack's own build, and SHACL Co
 - impact:: assurance
 - deviates_from:: [[constraints#Assurance pack contents]] {note: "Elpi suites checked by CI"}
 - explained_by:: [[decisions#The assurance pack reads what the build already checks]]
+
+## Constraints outside the shapes graph are not seen
+
+The shapes reader reads one graph: it does not follow `owl:imports`, does not read SHACL 1.2 `sh:shape` targets in the data graph, and treats a referenced shape without triples as a shape without constraints.
+
+So a shapes graph whose constraints live in an imported file validates without them. Merge the files first. `sh:shape` is planned in [[changes#add-shacl12-core]].
+
+- source:: SHACL §3.1; SHACL 1.2 Core §3.1.3.7 (Working Draft, 17 December 2026)
+- impact:: scope
+- deviates_from:: [[constraints#SHACL Core]]
+- explained_by:: [[decisions#Unsupported shapes are refused, not ignored]]
+
+## Debug and trace results fail validation
+
+The SHACL 1.2 draft leaves `sh:Debug` and `sh:Trace` results out of `sh:conforms` by default; LeanRDF counts results of every severity.
+
+A shapes graph that relies on the 1.2 default is reported as not conforming here. Below `sh:not` and other negative references it is the reverse, and data can conform here that violates there, until [[changes#tighten-shacl-reader]] refuses such shapes.
+
+- source:: SHACL 1.2 Core §6.9.1.2 (Working Draft, 17 December 2026)
+- impact:: scope
+- deviates_from:: [[constraints#SHACL Core]]
+- explained_by:: [[decisions#Every severity counts against conformance]]

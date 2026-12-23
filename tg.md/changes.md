@@ -509,3 +509,67 @@ N10 of roadmap §9: the release workflow rehearses on every pull request to `mai
 Capability `distribution`: the requirement "Release workflow" gains the triggers, and "Release rehearsal" is new. Implemented on `feat/rehearse-release`: two triggers, pull-request-only cancellation and short artifact retention in `.github/workflows/release.yaml`, and their checks in `scripts/check_release.py`. See the amendment (N10) of [[decisions#Publish only on a tag push]].
 
 - status:: archived
+
+## reject-unsupported-shacl
+
+The SHACL reader refuses shapes that use something the validator does not implement, instead of dropping the constraint and answering `proven`.
+
+Capabilities `shacl-core` and `write-gate`. `shacl/LeanRDFShacl/Support.lean` and stricter values in `Read.lean`; no theorem changes. See [[decisions#Unsupported shapes are refused, not ignored]] and [[simplifications#Constraints outside the shapes graph are not seen]].
+
+- status:: archived
+
+## tighten-shacl-reader
+
+The SHACL reader refuses ill-formed shapes whose constraint would be lost, and severities the 1.2 draft exempts where they stand under negation; the verdict counts what it checked.
+
+Changes capability `shacl-core`. Depends on [[changes#reject-unsupported-shacl]]. Follows from [[decisions#Unsupported shapes are refused, not ignored]] and [[decisions#Every severity counts against conformance]].
+
+- status:: proposed
+
+## add-shacl12-core
+
+SHACL 1.2 Core components close to those proven today: reifier shapes for provenance, unions, path-valued property pairs, list components, keys, explicit targets and settings per constraint.
+
+New capability `shacl12-core`, with changes to `shacl-core` and `write-gate`. Also closing by types and constant `sh:values` and `sh:defaultValue`. Two refactors come first: what a component reads, and one type for components without shape references. Depends on [[changes#tighten-shacl-reader]].
+
+- status:: proposed
+
+## add-shacl12-conditional-shapes
+
+SHACL 1.2 features that extend the recursion theory: `sh:condition` and `sh:targetWhere`.
+
+New capability `shacl12-conditional`, with a change to `shacl-core`. Depends on [[changes#add-shacl12-core]]. Extends [[decisions#Recursive shapes by the well-founded violation fixpoint]].
+
+- status:: proposed
+
+## add-sparql-rl-rules
+
+SPARQL 1.2 RL as a second syntax for domain rules: the fragment with a reading as axioms, translated to the same `Rule` values; everything else refused by name.
+
+New capability `sparql-rl`. Depends on [[changes#add-domain-rules]].
+
+- status:: proposed
+
+## add-elpi-rule-search
+
+Elpi searches domain rules goal-directed, by a demand transformation over the saturation driver, and finds the facts a query is missing; the verified checker decides.
+
+New capability `rule-search`. Depends on [[changes#add-domain-rules]]; reads `.srl` files after [[changes#add-sparql-rl-rules]]. Extends [[decisions#Elpi finds, Lean checks]].
+
+- status:: proposed
+
+## add-user-finders
+
+A user's own Elpi search program for domain rules, run without effects and under time limits before the built-in search; the verified checker decides.
+
+Changes capability `rule-search`. Depends on [[changes#add-elpi-rule-search]]. See [[decisions#User finders run without effects]].
+
+- status:: proposed
+
+## add-stratified-rules
+
+Rules with stratified negation as a closed-world judgement of its own, with certificates that show each lower stratum complete, and the verdict `inferred`, never `proven`.
+
+New capability `stratified-rules`. Depends on [[changes#add-sparql-rl-rules]]; only its search needs [[changes#add-elpi-rule-search]].
+
+- status:: proposed

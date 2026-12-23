@@ -3313,3 +3313,42 @@ For an accepted countermodel, `--explain` lists the ground query triples the mod
 - motivated_by:: [[decisions#Explanations are read off accepted certificates]] {weight: primary}
 - introduced_by:: [[changes#add-faithful-explanations]]
 
+## Unsupported shapes are refused, not ignored
+
+The shapes reader returns an error for a shape that uses something the validator does not implement; `leanrdf-shacl` and `leanrdf-gate` then exit 3 instead of validating without it.
+
+**Context.** The theorems are about the schema the reader returns. The reader skipped what it did not know, so `sh:reifierShape`, `sh:sparql` or the typo `sh:minCuont` gave the verdict `proven` for shapes that lacked the constraint. On the W3C SHACL 1.2 Core tests, 32 of 173 reports conformed where a violation is expected.
+
+**Decision.** `Support.lean` holds two closed lists: the properties `readRaw` reads and those that do not affect validation. Any other property of the SHACL namespace on a shape is an error, as are parameters of constraint components the shapes graph declares, settings on reified parameters, unknown targets and `sh:entailment`. Declared shapes are checked even when no target reaches them, since the target may be the misspelt part. Deactivated shapes may use anything. Rejected: a warning beside the verdict, which agents do not read; a list of known unsupported properties, which misses typos and the next draft; a verdict of its own, since exit 3 already says that nothing was decided.
+
+**Consequences.** Shapes graphs that relied on an ignored constraint now fail to load, with the shape and the property named. A constraint LeanRDF lacks can be kept in a deactivated shape. Each SHACL 1.2 feature moves from refused to read when its change implements it.
+
+- motivated_by:: [[constraints#SHACL Core]] {weight: primary}
+- motivated_by:: [[decisions#Elpi finds, Lean checks]] {weight: secondary, note: "a failure of untrusted code must surface as a refusal"}
+- introduced_by:: [[changes#reject-unsupported-shacl]]
+
+## Every severity counts against conformance
+
+A SHACL result of any severity makes the report not conform, also `sh:Debug` and `sh:Trace`, which SHACL 1.2 leaves out of `sh:conforms` by default.
+
+**Context.** In SHACL 1.0 every result makes a report not conform. The 1.2 draft (§6.9.1.2) exempts the two new severities.
+
+**Decision.** Keep the 1.0 rule, decided on 2026-12-23: failing on a debug result errs on the safe side for a write gate. Rejected: a second verdict without the two severities, since each caller would have to say which one it means.
+
+**Consequences.** A shapes graph written for the 1.2 default can fail here and conform elsewhere. `sh:deactivated true` switches a shape off. Under negation the rule is not on the safe side: a node that fails only the debug shape in `sh:not` conforms here and violates under the 1.2 default. The planned [[changes#tighten-shacl-reader]] therefore refuses severities outside `sh:Violation`, `sh:Warning` and `sh:Info` on shapes read through a negative or mixed reference.
+
+- motivated_by:: [[constraints#SHACL Core]] {weight: primary}
+- introduced_by:: [[changes#add-shacl12-core]]
+
+## User finders run without effects
+
+Planned: a user may supply an Elpi search program for domain rules. It runs through lean-elpi's pure API under time limits, and its proposals pass the same checker as the built-in search's.
+
+**Context.** The checker makes a finder's answers safe, but the program still runs on the user's machine.
+
+**Decision.** Decided on 2026-12-23: allow finders, on the command line only, loaded without file, process, network or environment access. The built-in search runs when a finder's proposals are not accepted, so "not derived" never rests on a heuristic. Rejected: the `IO` and `MetaM` builtins of lean-elpi, and a finder that replaces the search.
+
+**Consequences.** Fuel and a wall-clock limit bound time; memory has no limit of its own. A test pins the builtins a finder can call, so an engine upgrade cannot widen them unnoticed.
+
+- motivated_by:: [[decisions#Elpi finds, Lean checks]] {weight: primary}
+- introduced_by:: [[changes#add-user-finders]]

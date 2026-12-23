@@ -405,6 +405,25 @@ Minimization is reachability-minimal, not globally smallest.
 
 **Why it is worth it.** Not yet. §7's reasoning still holds: scale makes LeanRDF a better reasoner, not a better proof layer. Schedule it when a user brings data at oxilite scale, and start with benchmarks, so the first optimization is measured.
 
+#### SHACL 1.2 and rules (added 2026-12-23)
+
+The W3C Data Shapes group publishes SHACL 1.2 and SPARQL 1.2 RL as Working Drafts. §7 keeps full coverage (F18) for later; the parts below serve agents directly, and each has an OpenSpec change.
+
+| Order | Change | What it gives |
+|---|---|---|
+| 0 | `reject-unsupported-shacl` (archived) | `proven` never covers a constraint the reader dropped |
+| 1 | `tighten-shacl-reader` | the same for ill-formed shapes, and for debug severities under negation |
+| 2 | `add-shacl12-core` | "a claim about this property carries its source and time", proven, with keys and other 1.2 components |
+| 3 | `add-sparql-rl-rules` | domain rules in the W3C syntax, under the same certificates |
+| 4 | `add-elpi-rule-search` | goal-directed Elpi search over domain rules, and what a refused query is missing |
+| 5 | `add-stratified-rules` | rules with "unless", as a closed-world verdict of its own |
+| 6 | `add-shacl12-conditional-shapes` | shapes that apply only under a condition |
+| 7 | `add-user-finders` | a user's own search program, confined |
+
+`add-sparql-rl-rules` does not depend on the SHACL changes and can go beside them.
+
+Not planned until the drafts settle: SHACL-SPARQL, node expressions, SHACL inference rules, UI and profiling.
+
 ### 9.3 Housekeeping
 
 These need no spec:
