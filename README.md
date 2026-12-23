@@ -4,7 +4,7 @@
 
 **Website, book, documentation and examples: https://volland.github.io/rdf-lean/**
 
-LeanRDF is RDF semantics you can prove. It is a set of Lean 4 libraries with a native RDF 1.2 data model (triple terms, reification and base directions included) and the W3C semantics of RDF, RDFS, OWL 2 RL and EL, SPARQL 1.1 and SHACL Core, written as Lean definitions. Untrusted engines find answers. A verified checker, or an engine proven against the semantics, turns them into theorems.
+LeanRDF is RDF semantics you can prove. It is a set of Lean 4 libraries with a native RDF 1.2 data model (triple terms, reification and base directions included) and the W3C semantics of RDF, RDFS, OWL 2 RL and EL, SPARQL 1.1, SHACL Core and SHACL 1.2 Core, written as Lean definitions. Untrusted engines find answers. A verified checker, or an engine proven against the semantics, turns them into theorems.
 
 - **Elpi finds, Lean checks.** Elpi (λProlog, through [lean-elpi](https://github.com/Volland/lean-elpi)) saturates a graph and produces a proof certificate. The checker is proven sound, so an accepted certificate gives the theorem `g.RDFSEntails q` or `g.OWLEntails q`. A bug in the search can only produce a rejected certificate, never a wrong answer.
 - **oxilite finds and stores, LeanRDF proves.** [oxilite](https://oxilitedb.com), a SPARQL store on SQLite, answers queries and materializes OWL closures. LeanRDF certifies each answer from oxilite's own explanation or from Elpi, and audits the whole closure.
@@ -34,6 +34,7 @@ The libraries contain no `sorry` and no new axioms. They use only `propext`, `Qu
 | W3C OWL 2 inconsistency tests | 27 decided with checked clash certificates; 91 others listed as not decided (lists, datatypes, beyond OWL 2 RL, or no RDF/XML premise) |
 | W3C SPARQL 1.1 Query | 97 syntax and 257 evaluation tests pass |
 | W3C SHACL Core | 98 / 98 |
+| W3C SHACL 1.2 Core (draft) | 169 pass, 4 skipped |
 | Statement graphs, exhaustive | all 406,901 graphs of at most 4 records |
 
 ## Install without Lean
@@ -41,11 +42,11 @@ The libraries contain no `sorry` and no new axioms. They use only `propext`, `Qu
 Each release ships the checkers and the MCP server as executables for Linux (x86_64) and macOS (arm64) that need no Lean toolchain, a container image, and thin Python and TypeScript wrappers over their `--json` output:
 
 ```bash
-gh release download v0.14.1 -R Volland/rdf-lean -p 'leanrdf-0.14.1-linux-x86_64.tar.gz' -p SHA256SUMS
-sha256sum -c --ignore-missing SHA256SUMS && gh attestation verify leanrdf-0.14.1-linux-x86_64.tar.gz -R Volland/rdf-lean
-tar -xzf leanrdf-0.14.1-linux-x86_64.tar.gz && export PATH="$PWD/leanrdf-0.14.1-linux-x86_64/bin:$PATH"
+gh release download v0.15.0 -R Volland/rdf-lean -p 'leanrdf-0.15.0-linux-x86_64.tar.gz' -p SHA256SUMS
+sha256sum -c --ignore-missing SHA256SUMS && gh attestation verify leanrdf-0.15.0-linux-x86_64.tar.gz -R Volland/rdf-lean
+tar -xzf leanrdf-0.15.0-linux-x86_64.tar.gz && export PATH="$PWD/leanrdf-0.15.0-linux-x86_64/bin:$PATH"
 docker run --rm -v "$PWD:/work" ghcr.io/volland/rdf-lean leanrdf-check --data d.nt --query q.nt --cert c.json --json
-pip install "git+https://github.com/Volland/rdf-lean@v0.14.1#subdirectory=wrappers/python"
+pip install "git+https://github.com/Volland/rdf-lean@v0.15.0#subdirectory=wrappers/python"
 ```
 
 The first release with these assets is v0.10.0. See [Install without Lean](https://volland.github.io/rdf-lean/docs/install/); `scripts/dist.sh` builds a tarball from a checkout.

@@ -2,7 +2,9 @@
 
 Notable changes to LeanRDF, newest first. Each release is tagged `vX.Y.Z`; the milestone behind each entry is in `tg.md/changes.md` and its OpenSpec change under `openspec/changes/archive/`.
 
-## Unreleased
+## 0.15.0 — 2026-12-23
+
+SHACL 1.2 Core and conditional shapes, proven; shapes the validator cannot honour are now input errors. Every package is at version 0.15.0. This release has breaking changes for shapes graphs, listed below.
 
 ### Added
 
