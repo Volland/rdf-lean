@@ -3335,7 +3335,7 @@ A SHACL result of any severity makes the report not conform, also `sh:Debug` and
 
 **Decision.** Keep the 1.0 rule, decided on 2026-12-23: failing on a debug result errs on the safe side for a write gate. Rejected: a second verdict without the two severities, since each caller would have to say which one it means.
 
-**Consequences.** A shapes graph written for the 1.2 default can fail here and conform elsewhere. `sh:deactivated true` switches a shape off.
+**Consequences.** A shapes graph written for the 1.2 default can fail here and conform elsewhere. `sh:deactivated true` switches a shape off. Under negation the rule is not on the safe side: a node that fails only the debug shape in `sh:not` conforms here and violates under the 1.2 default. The planned [[changes#tighten-shacl-reader]] therefore refuses severities outside `sh:Violation`, `sh:Warning` and `sh:Info` on shapes read through a negative or mixed reference.
 
 - motivated_by:: [[constraints#SHACL Core]] {weight: primary}
 - introduced_by:: [[changes#add-shacl12-core]]
@@ -3351,4 +3351,4 @@ Planned: a user may supply an Elpi search program for domain rules. It runs thro
 **Consequences.** Fuel and a wall-clock limit bound time; memory has no limit of its own. A test pins the builtins a finder can call, so an engine upgrade cannot widen them unnoticed.
 
 - motivated_by:: [[decisions#Elpi finds, Lean checks]] {weight: primary}
-- introduced_by:: [[changes#add-elpi-rule-search]]
+- introduced_by:: [[changes#add-user-finders]]

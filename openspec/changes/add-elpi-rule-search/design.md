@@ -22,7 +22,7 @@ What exists:
 
 **Goals:** domain rules in Elpi; work proportional to what the query needs; missing facts with certificates; no new trusted code.
 
-**Non-Goals:** negation (`add-stratified-rules`); shipping Elpi in the release tarballs; replacing `leanrdf-decide`, which also refutes; finders through the MCP server or the gate; a theorem that the search is complete.
+**Non-Goals:** negation (`add-stratified-rules`); search programs of the user (`add-user-finders`); shipping Elpi in the release tarballs; replacing `leanrdf-decide`, which also refutes; a theorem that the search is complete.
 
 ## Decisions
 
@@ -57,23 +57,6 @@ Here Elpi's own search fits: the demanded facts already derived are looked up as
 
 - motivated_by [[decisions#The envelope is untrusted metadata]].
 
-### User finders run without effects
-
-`--finder file.elpi` loads a program that defines either or both of:
-
-```
-finder.solve   : triple -> list step -> prop.    % step Rule Premises Conclusion
-finder.missing : triple -> list triple -> prop.
-```
-
-It reads the data through the same `rdf.*` builtins as the driver. Lean builds a certificate from the proposed steps, or confirms the proposed missing facts as for built-in abduction; the checker decides. A finder that proposes nothing, or something the checker rejects, is followed by the built-in search, so a finder can save work but not change which queries are proven, within the budgets.
-
-The finder is loaded with lean-elpi's pure API (`Program.load`, `Builtin Id`). In v0.3.3 that API resolves `accumulate` against the embedded libraries only, and its builtins have no file, process, network or environment access; `print` is buffered and goes to stderr, and `gettimeofday` reads a clock. What is left is time and memory: steps are bounded by fuel, and a wall-clock limit stops the finder, since one builtin call can be long. The finder therefore runs in a child process of the same executable, which can be killed while the built-in search goes on.
-
-- motivated_by [[decisions#User finders run without effects]].
-- **Alternative rejected:** the `IO` or `MetaM` builtins of `Elpi.Solver`. They would let a finder call registered effects on the user's machine.
-- **Alternative rejected:** a finder that replaces the built-in search. "Not derived" would then depend on somebody's heuristic.
-
 ### A command line in the Elpi package
 
 `leanrdf-rules` lives in `elpi/`. Its output, a certificate, is checked by the released `leanrdf-check --axioms`.
@@ -90,8 +73,6 @@ The finder is loaded with lean-elpi's pure API (`Program.load`, `Builtin Id`). I
 - **Demand can cost more than it saves on small data.** → `--search saturate` keeps the old way; the benchmark records both.
 - **Many minimal sets.** → A limit on sets and on facts per set, smallest first; the output says when it was cut.
 - **Suggested facts could be read as advice to forge data.** → Only predicates the caller names are suggested, and the output calls them facts that are missing, not facts that hold.
-
-- **A finder can use up time or memory.** → Fuel and a wall-clock limit; memory has no limit of its own, and the docs say so. Finders are given on the command line only, never named by data, rules or a query.
 
 ## Open Questions
 

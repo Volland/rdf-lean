@@ -1,6 +1,6 @@
 ## Purpose
 
-Shapes that apply only where another shape holds, and constraints over a shape's whole target set, from SHACL 1.2 Core: `sh:condition`, `sh:targetWhere`, `sh:uniqueValuesFor` and `sh:closed sh:ByTypes`, with defined outcomes under recursion.
+Shapes that apply only where another shape holds, from SHACL 1.2 Core: `sh:condition` and `sh:targetWhere`, with defined outcomes under recursion.
 
 ## ADDED Requirements
 
@@ -24,40 +24,36 @@ A focus node SHALL be checked against the constraints of a shape only when it co
 - **THEN** `stratify?` returns `none` and the target is undetermined
 
 ### Requirement: Targets by shape
-The nodes of the data graph that conform to a value of a shape's `sh:targetWhere` SHALL be focus nodes of the shape. A node whose conformance to it is undetermined SHALL be reported as undetermined, unless it conforms to the shape itself.
+The nodes of the data graph, its subjects and objects, that conform to a value of a shape's `sh:targetWhere` SHALL be focus nodes of the shape. A node whose conformance to it is undetermined SHALL be reported as undetermined, unless it conforms to the shape itself.
 
 #### Scenario: Adults are selected
 - **WHEN** `sh:targetWhere` selects persons with an `ex:age` of at least 18 and the shape requires `ex:votedFor`
 - **THEN** an adult without it is reported and a minor is not
 
+#### Scenario: Predicates are not nodes
+- **WHEN** `sh:targetWhere [ sh:nodeKind sh:IRI ]` is used on data where `ex:p` occurs only as a predicate
+- **THEN** `ex:p` is not a focus node
+
 #### Scenario: An undetermined selection is not skipped
 - **WHEN** the selecting shape refers to its own negation, and the selected node violates the shape
 - **THEN** the report does not conform and lists the node as undetermined
 
-### Requirement: Unique values
-`sh:uniqueValuesFor` with a property or a list of properties SHALL report a value node when another target node of the same shape has exactly the same set of values for every one of them, compared by term equality. A node without a value for any of them SHALL not be reported. Together with `sh:targetWhere` on the same shape it SHALL be a read error.
+### Requirement: Keys and selected targets
+A shape with both `sh:uniqueValuesFor` and `sh:targetWhere` SHALL be a read error.
 
-#### Scenario: Two records share an identifier
-- **WHEN** two target records have `ex:id "7"` and a third has `ex:id "8"`
-- **THEN** the first two are reported, each once
+#### Scenario: A key over selected targets is refused
+- **WHEN** a shape has `sh:targetWhere` and `sh:uniqueValuesFor ex:id`
+- **THEN** both readers return an error naming both properties
 
-#### Scenario: A key of two properties
-- **WHEN** records agree on `ex:country` and differ on `ex:number` under `sh:uniqueValuesFor ( ex:country ex:number )`
-- **THEN** none is reported
+### Requirement: Severities in conditions and selections
+*Severities under negation* of `shacl-core` SHALL also hold for the values of `sh:condition` and `sh:targetWhere` and the shapes they refer to.
 
-#### Scenario: Equal numbers of different datatypes differ
-- **WHEN** two records have `"4"^^xsd:integer` and `"04"^^xsd:byte`
-- **THEN** none is reported
-
-### Requirement: Closing by types
-`sh:closed sh:ByTypes` SHALL allow a value node the properties of `sh:property` paths collected from its types, their superclasses, the shapes that target those classes and the shapes these refer to by `sh:node`, all in the shapes graph, with `rdf:type` and `sh:ignoredProperties`. Each other property SHALL be reported as for `sh:closed true`. Collection SHALL terminate on cycles.
-
-#### Scenario: Properties of a superclass are allowed
-- **WHEN** a student has a property that only the shape of its superclass `ex:Person` declares
-- **THEN** it conforms with `sh:ByTypes` and is reported with `sh:closed true`
+#### Scenario: A debug condition is refused
+- **WHEN** a value of `sh:condition` or `sh:targetWhere` has `sh:severity sh:Debug`
+- **THEN** both readers return an error naming `sh:Debug`
 
 ### Requirement: Conditional validation theorems
-`validateSchema_conforms`, `validateSchema_sound` and `validateSchema_undetermined` SHALL hold with these features, and a schema without them SHALL have the typing and the report it has today. They SHALL use only Lean's standard axioms.
+`validateSchema_conforms`, `validateSchema_sound` and `validateSchema_undetermined` SHALL hold with these features, and `SchemaConforms` for a schema without them SHALL be proven equivalent to its definition before this change (`schemaConforms_conservative`). They SHALL use only Lean's standard axioms.
 
 #### Scenario: Old schemas are unchanged
 - **WHEN** the SHACL 1.0 and `shacl12-core` tests run

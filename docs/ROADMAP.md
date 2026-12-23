@@ -411,12 +411,16 @@ The W3C Data Shapes group publishes SHACL 1.2 and SPARQL 1.2 RL as Working Draft
 
 | Order | Change | What it gives |
 |---|---|---|
-| 0 | `reject-unsupported-shacl` (applied) | `proven` never covers a constraint the reader dropped |
-| 1 | `add-shacl12-core` | "every claim carries its source and date", proven, with other small 1.2 components |
-| 2 | `add-sparql-rl-rules` | domain rules in the W3C syntax, under the same certificates |
-| 3 | `add-elpi-rule-search` | goal-directed Elpi search over domain rules, and what a refused query is missing |
-| 4 | `add-stratified-rules` | rules with "unless", as a closed-world verdict of its own |
-| 5 | `add-shacl12-conditional-shapes` | shapes that apply only under a condition |
+| 0 | `reject-unsupported-shacl` (archived) | `proven` never covers a constraint the reader dropped |
+| 1 | `tighten-shacl-reader` | the same for ill-formed shapes, and for debug severities under negation |
+| 2 | `add-shacl12-core` | "a claim about this property carries its source and time", proven, with keys and other 1.2 components |
+| 3 | `add-sparql-rl-rules` | domain rules in the W3C syntax, under the same certificates |
+| 4 | `add-elpi-rule-search` | goal-directed Elpi search over domain rules, and what a refused query is missing |
+| 5 | `add-stratified-rules` | rules with "unless", as a closed-world verdict of its own |
+| 6 | `add-shacl12-conditional-shapes` | shapes that apply only under a condition |
+| 7 | `add-user-finders` | a user's own search program, confined |
+
+`add-sparql-rl-rules` does not depend on the SHACL changes and can go beside them.
 
 Not planned until the drafts settle: SHACL-SPARQL, node expressions, SHACL inference rules, UI and profiling.
 

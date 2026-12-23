@@ -21,7 +21,9 @@
 
 ### A judgement of its own, not entailment
 
-`Infers R g t` is defined by strata: `M₀ = g`, and `Mᵢ₊₁` is the least set that contains `Mᵢ` and is closed under the rules of stratum `i+1`, whose negated patterns are read in `Mᵢ`, and in `g` for `GROUND`. The theorem is `checkInference_sound`: an accepted certificate for `t` gives `Infers R g t`. It names no interpretation.
+`Infers R g t` is defined by strata: `M₀ = g`, and `Mᵢ₊₁` is the least set that contains `Mᵢ` and is closed under the rules of stratum `i+1`, whose negated patterns are read in `Mᵢ`, and in `g` for `GROUND`. The theorem is `checkInference_sound`: an accepted certificate for `t` gives `Infers R g t`. It names no interpretation. `Infers` also holds for the triples of `g`. The draft's *inference graph* leaves those out, so the conformance tests subtract `g`.
+
+`DATA` blocks are rules without premises, so they are not in `M₀`. That agrees with the draft, where `GROUND` does not see them.
 
 - motivated_by [[decisions#Absence by countermodel, not by query]]: that decision refuses closed-world absence for *entailment*, and still stands.
 - **Alternative rejected:** `NOT` as an axiom over interpretations. Models may make more true than the data says, so it would derive nothing or the wrong thing.
@@ -37,7 +39,7 @@ For each stratum below the last one used, the certificate lists all facts `Mᵢ`
 With both, `Mᵢ` *is* the stratum's model (`stratum_exact`), and `NOT` becomes a lookup. The last stratum needs only (1), for the query.
 
 - **Alternative rejected:** the checker recomputes the strata itself. It would be right, but its joins and indexes would enter the trusted proofs, and a certificate would carry nothing.
-- **Consequence:** certificates are as large as the relevant part of the lower strata. Keeping only predicates that a negated pattern depends on bounds that part.
+- **Consequence:** certificates are as large as the relevant part of the lower strata. Keeping only predicates that a negated pattern depends on bounds that part. The checker computes this set from the rules. If the certificate could name it, a finder could leave out a fact and declare it irrelevant, and `NOT` would hold wrongly.
 
 ### Stratification is checked, not trusted
 

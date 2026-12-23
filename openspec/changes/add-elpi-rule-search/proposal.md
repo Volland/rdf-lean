@@ -12,14 +12,13 @@ Both are what goal-directed logic programming is for. Elpi stays untrusted: it p
 - Domain rules (`--axioms`, `.n3` or `.srl`) become Elpi clauses beside the regime's rules.
 - **Goal-directed search:** only the facts a query demands are derived; the answers are those of the full closure.
 - **Missing facts (abduction):** for a query that is not derived, sets of facts over predicates the user allows that would make it derivable, each with a checked certificate for the data plus those facts.
-- **User finders:** `--finder file.elpi` runs the user's own search program first. It gets no access to files, processes or the network, and its answers pass the same checker.
 - A command line, `leanrdf-rules prove`, in the Elpi package.
 
 ## Capabilities
 
 ### New Capabilities
 
-- `rule-search`: Elpi search for domain rules: clauses, goal-directed search, missing facts, user finders and the command line.
+- `rule-search`: Elpi search for domain rules: clauses, goal-directed search, missing facts and the command line.
 
 ### Modified Capabilities
 
@@ -29,7 +28,7 @@ None. `elpi-bridge` generates clauses from any `Rule`; its requirements hold unc
 
 **Depends on:** `add-domain-rules` (archived). Reads `.srl` once `add-sparql-rl-rules` is applied.
 
-**Code:** `elpi/LeanRDFElpi/Demand.lean`, `Abduce.lean`, `Finder.lean`, `Rules.lean`, `elpi/RulesMain.lean` (new); `Codegen.lean`, `Saturate.lean`, `elpi/saturate.elpi`.
+**Code:** `elpi/LeanRDFElpi/Demand.lean`, `Abduce.lean`, `Rules.lean`, `elpi/RulesMain.lean` (new); `Codegen.lean`, `Saturate.lean`, `elpi/saturate.elpi`.
 
 **Requirements:** builds on [[openspec:elpi-bridge#Rule clauses]], [[openspec:elpi-bridge#Saturation]] and [[openspec:domain-rules#Checking under domain rules]].
 

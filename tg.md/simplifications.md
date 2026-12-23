@@ -387,7 +387,7 @@ So a shapes graph whose constraints live in an imported file validates without t
 
 The SHACL 1.2 draft leaves `sh:Debug` and `sh:Trace` results out of `sh:conforms` by default; LeanRDF counts results of every severity.
 
-A shapes graph that relies on the 1.2 default is reported as not conforming here.
+A shapes graph that relies on the 1.2 default is reported as not conforming here. Below `sh:not` and other negative references it is the reverse, and data can conform here that violates there, until [[changes#tighten-shacl-reader]] refuses such shapes.
 
 - source:: SHACL 1.2 Core §6.9.1.2 (Working Draft, 17 December 2026)
 - impact:: scope

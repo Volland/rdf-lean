@@ -98,3 +98,10 @@ The emitted records together with the store SHALL satisfy the statement-graph `W
 #### Scenario: The example is checked in CI
 - **WHEN** `scripts/examples.sh` runs
 - **THEN** the four write-gate outputs and exit codes equal the recorded ones
+
+### Requirement: Unsupported shapes block admission
+`leanrdf-gate admit` SHALL exit 3 with the verdict `input-error` and emit no records when the shapes graph uses something the SHACL validator does not implement.
+
+#### Scenario: A gate with an unsupported shape admits nothing
+- **WHEN** a write that the example's shapes admit is given shapes with `sh:reifierShape`
+- **THEN** the exit code is 3, the verdict is `input-error` and the reason names the property

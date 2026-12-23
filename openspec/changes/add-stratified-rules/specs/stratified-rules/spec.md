@@ -4,7 +4,7 @@ Rules with stratified negation over a data graph, as SPARQL 1.2 RL defines them:
 
 ## ADDED Requirements
 
-### Requirement: Inference graph
+### Requirement: Stratified inference
 `Infers R g t` SHALL hold when `t` is in the last stratum's model of a stratified rule set `R` over the data `g`: each stratum's model is the least set that contains the one below and is closed under the stratum's rules, with negated patterns read in the model below and `GROUND` patterns in `g`. It SHALL not depend on which valid stratification is chosen.
 
 #### Scenario: Safe unless exposed
@@ -45,6 +45,17 @@ A certificate SHALL give a stratum for each rule, the facts of each stratum that
 - **WHEN** a rule has the same stratum as a rule it negates
 - **THEN** the certificate is rejected
 
+### Requirement: Omitted predicates are computed by the checker
+The facts of a stratum MAY be limited to those a negated pattern depends on. The checker SHALL compute from the rules which facts these are, and SHALL not read it from the certificate. A pattern with a variable predicate SHALL depend on every fact.
+
+#### Scenario: A certificate that omits a predicate is caught
+- **WHEN** a certificate leaves out all facts of a predicate that a negated pattern reads through another rule, and says so
+- **THEN** it is rejected, naming the predicate
+
+#### Scenario: An unrelated predicate may be left out
+- **WHEN** no negated pattern depends on `:label`, and the certificate has no fact with `:label`
+- **THEN** it is accepted
+
 ### Requirement: Inference soundness
 `checkInference_sound` SHALL prove that an accepted certificate gives `Infers R g t` for every query triple, and `stratum_exact` that each checked stratum is exactly the model of that stratum, for the triples negated patterns may read. Both SHALL use only Lean's standard axioms.
 
@@ -75,7 +86,7 @@ The Elpi search SHALL saturate the rules one stratum at a time and evaluate a ne
 - **THEN** the command exits 1, and its message does not call the triple false
 
 ### Requirement: Stratified conformance
-The W3C SPARQL-RL evaluation and stratification tests whose rules use only supported constructs SHALL pass at the pinned commit: the inference graph equals the expected one, and unstratified rule sets are refused.
+The W3C SPARQL-RL evaluation and stratification tests whose rules use only supported constructs SHALL pass at the pinned commit: the triples `Infers` holds for, without those of the data, equal the expected inference graph, and unstratified rule sets are refused.
 
 #### Scenario: The stratification tests pass
 - **WHEN** the pinned stratification tests with supported constructs run

@@ -516,21 +516,29 @@ The SHACL reader refuses shapes that use something the validator does not implem
 
 Capabilities `shacl-core` and `write-gate`. `shacl/LeanRDFShacl/Support.lean` and stricter values in `Read.lean`; no theorem changes. See [[decisions#Unsupported shapes are refused, not ignored]] and [[simplifications#Constraints outside the shapes graph are not seen]].
 
-- status:: applied
+- status:: archived
+
+## tighten-shacl-reader
+
+The SHACL reader refuses ill-formed shapes whose constraint would be lost, and severities the 1.2 draft exempts where they stand under negation; the verdict counts what it checked.
+
+Changes capability `shacl-core`. Depends on [[changes#reject-unsupported-shacl]]. Follows from [[decisions#Unsupported shapes are refused, not ignored]] and [[decisions#Every severity counts against conformance]].
+
+- status:: proposed
 
 ## add-shacl12-core
 
-SHACL 1.2 Core components close to those proven today: reifier shapes for provenance, unions, path-valued property pairs, list components, explicit shape targets and settings per constraint.
+SHACL 1.2 Core components close to those proven today: reifier shapes for provenance, unions, path-valued property pairs, list components, keys, explicit targets and settings per constraint.
 
-New capability `shacl12-core`, with a change to `shacl-core`. Depends on [[changes#reject-unsupported-shacl]].
+New capability `shacl12-core`, with changes to `shacl-core` and `write-gate`. Also closing by types and constant `sh:values` and `sh:defaultValue`. Two refactors come first: what a component reads, and one type for components without shape references. Depends on [[changes#tighten-shacl-reader]].
 
 - status:: proposed
 
 ## add-shacl12-conditional-shapes
 
-SHACL 1.2 features that extend the recursion theory: `sh:condition`, `sh:targetWhere`, `sh:uniqueValuesFor` and `sh:closed sh:ByTypes`.
+SHACL 1.2 features that extend the recursion theory: `sh:condition` and `sh:targetWhere`.
 
-New capability `shacl12-conditional`. Depends on [[changes#add-shacl12-core]]. Extends [[decisions#Recursive shapes by the well-founded violation fixpoint]].
+New capability `shacl12-conditional`, with a change to `shacl-core`. Depends on [[changes#add-shacl12-core]]. Extends [[decisions#Recursive shapes by the well-founded violation fixpoint]].
 
 - status:: proposed
 
@@ -550,10 +558,18 @@ New capability `rule-search`. Depends on [[changes#add-domain-rules]]; reads `.s
 
 - status:: proposed
 
+## add-user-finders
+
+A user's own Elpi search program for domain rules, run without effects and under time limits before the built-in search; the verified checker decides.
+
+Changes capability `rule-search`. Depends on [[changes#add-elpi-rule-search]]. See [[decisions#User finders run without effects]].
+
+- status:: proposed
+
 ## add-stratified-rules
 
 Rules with stratified negation as a closed-world judgement of its own, with certificates that show each lower stratum complete, and the verdict `inferred`, never `proven`.
 
-New capability `stratified-rules`. Depends on [[changes#add-sparql-rl-rules]] and [[changes#add-elpi-rule-search]].
+New capability `stratified-rules`. Depends on [[changes#add-sparql-rl-rules]]; only its search needs [[changes#add-elpi-rule-search]].
 
 - status:: proposed

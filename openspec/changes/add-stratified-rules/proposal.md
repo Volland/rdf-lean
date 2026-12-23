@@ -24,7 +24,7 @@ None. `--axioms` keeps refusing rules with negation.
 
 ## Impact
 
-**Depends on:** `add-sparql-rl-rules`, `add-elpi-rule-search`.
+**Depends on:** `add-sparql-rl-rules`. Only the search (task group 4) needs `add-elpi-rule-search`; the semantics, the checker and the reader can land before it.
 
 **Code:** `LeanRDF/Entailment/Stratified.lean`, `LeanRDF/Cert/Stratified.lean` (new, trusted), `LeanRDF/Parse/Rules/SparqlRL.lean`, `check/LeanRDFCheck/`, `elpi/LeanRDFElpi/`, `trust/`.
 
