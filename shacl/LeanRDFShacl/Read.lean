@@ -69,15 +69,17 @@ private def listOf (t : Term) : Except String (List Term) := readList X (G.size 
         let ms ← listOf X t
         return .seq (← ms.mapM (readPath n))
       else
-      let one (p : IRI) : Option Term := (objsX X t p).head?
-      match one sh.inversePath, one sh.alternativePath, one sh.zeroOrMorePath,
-          one sh.oneOrMorePath, one sh.zeroOrOnePath with
-      | some p, _, _, _, _ => return .inv (← readPath n p)
-      | _, some l, _, _, _ => do return .alt (← (← listOf X l).mapM (readPath n))
-      | _, _, some p, _, _ => return .zeroOrMore (← readPath n p)
-      | _, _, _, some p, _ => return .oneOrMore (← readPath n p)
-      | _, _, _, _, some p => return .zeroOrOne (← readPath n p)
-      | _, _, _, _, _ => .error s!"not a path: {t.toNTriples}"
+      let ops := [sh.inversePath, sh.alternativePath, sh.zeroOrMorePath, sh.oneOrMorePath,
+        sh.zeroOrOnePath].flatMap fun p => (objsX X t p).map (p, ·)
+      match ops with
+      | [] => .error s!"not a path: {t.toNTriples}"
+      | [(op, v)] =>
+        if op == sh.inversePath then return .inv (← readPath n v)
+        else if op == sh.alternativePath then return .alt (← (← listOf X v).mapM (readPath n))
+        else if op == sh.zeroOrMorePath then return .zeroOrMore (← readPath n v)
+        else if op == sh.oneOrMorePath then return .oneOrMore (← readPath n v)
+        else return .zeroOrOne (← readPath n v)
+      | _ => .error s!"a path with two operators: {t.toNTriples}"
 
 /-- A non-negative integer literal. -/
 def natOf : Term → Except String Nat
@@ -118,6 +120,7 @@ private def nodeKindOf (t : Term) : Except String NodeKind :=
 private def isA (n : Term) (c : IRI) : Bool := instB X n (.iri c)
 
 -- @tg: implements:: [[openspec:shacl-core#Shape schemas]] {note: "shared component reading"}
+-- @tg: implements:: [[openspec:shacl-core#Ill-formed shapes are input errors]] {note: "patterns and references"}
 /-- Read the shape at node `n`, with the shapes it refers to left as their nodes. -/
 @[no_expose] def readRaw (n : Term) : Except String (RShapeOf Term) := do
   checkShape X n
@@ -132,7 +135,15 @@ private def isA (n : Term) (c : IRI) : Bool := instB X n (.iri c)
     (← (o sh.targetClass).mapM iriOf).map (.class_ ∘ .iri) ++ implicit ++
     (← (o sh.targetSubjectsOf).mapM iriOf).map .subjectsOf ++
     (← (o sh.targetObjectsOf).mapM iriOf).map .objectsOf
-  let sub : Term → Except String Term := pure
+  let deactivated ← flagOf (o sh.deactivated)
+  -- a reference to nothing constrains nothing: a misspelt name, unless it is `[]`
+  let sub : Term → Except String Term := fun s => do
+    unless deactivated do
+      if let .bnode _ := s then pure ()
+      else if (X.bySubj.get.getD s []).isEmpty then
+        throw s!"{n.toNTriples} refers to the shape {s.toNTriples}, which the shapes graph says \
+          nothing about"
+    return s
   let mut comps : Array (RComp Term) := #[]
   for c in o sh.class do comps := comps.push (.class_ (.iri (← iriOf c)))
   for d in o sh.datatype do comps := comps.push (.test (.datatype (← iriOf d)))
@@ -149,7 +160,11 @@ private def isA (n : Term) (c : IRI) : Bool := instB X n (.iri c)
     | _ => ""
   for v in o sh.pattern do
     match v with
-    | .lit l => comps := comps.push (.test (.pattern l.lexical flags))
+    | .lit l =>
+      unless deactivated do
+        if let .error e := Text.Regex.compile l.lexical flags then
+          throw s!"{n.toNTriples} has the unusable pattern {v.toNTriples}: {e}"
+      comps := comps.push (.test (.pattern l.lexical flags))
     | _ => throw s!"sh:pattern of {n.toNTriples} is not a literal"
   for l in o sh.languageIn do
     let tags := (← listOf X l).filterMap fun
@@ -191,7 +206,7 @@ private def isA (n : Term) (c : IRI) : Bool := instB X n (.iri c)
   for v in o sh.hasValue do comps := comps.push (.hasValue v)
   for l in o sh.in do comps := comps.push (.test (.in_ (← listOf X l)))
   let severity := (o sh.severity).head?.getD (.iri sh.Violation)
-  return ⟨n, path, targets, comps.toList, ← flagOf (o sh.deactivated), severity, o sh.message⟩
+  return ⟨n, path, targets, comps.toList, deactivated, severity, o sh.message⟩
 
 
 /-- A component whose references are tree shapes. -/
@@ -225,16 +240,6 @@ def RComp.toComponent : RComp Shape → Component
   return .mk n raw.path raw.targets comps raw.deactivated raw.severity raw.messages
 
 end
-
-/-- The shapes of a shapes graph that have targets. -/
-@[no_expose] def readShapes : Except String (List Shape) := do
-  let X := GIdx.build G
-  checkShapesGraph X
-  let withTargets := [sh.targetNode, sh.targetClass, sh.targetSubjectsOf, sh.targetObjectsOf].flatMap
-    fun p => (X.byPred.get.getD (.iri p) []).map (·.s)
-  let implicit := ((X.byPred.get.getD (.iri rdf.type) []).filter fun t =>
-      (t.o == .iri sh.NodeShape || t.o == .iri sh.PropertyShape) && isA X t.s rdfs.Class).map (·.s)
-  (uniqF (withTargets ++ implicit)).mapM (readShape X [])
 
 /-- The shape nodes of a shapes graph that have targets, explicit or implicit. -/
 private def shapeRoots {G : Graph} (X : GIdx G) : List Term :=
@@ -270,7 +275,17 @@ ill-formed shape is an error, as for `readShapes`. -/
             nodes := nodes.push t
       raws := raws.push raw
     else break
-  return ⟨raws.map fun raw => ⟨raw.id, raw.path, raw.targets, raw.comps.map (RComp.map (index.getD · 0)),
-    raw.deactivated, raw.severity, raw.messages⟩⟩
+  let σ : Schema := ⟨raws.map fun raw => ⟨raw.id, raw.path, raw.targets,
+    raw.comps.map (RComp.map (index.getD · 0)), raw.deactivated, raw.severity, raw.messages⟩⟩
+  checkSeverities σ
+  return σ
+
+-- @tg: implements:: [[openspec:shacl-core#Shapes]]
+/-- The shapes of a shapes graph that have targets. -/
+@[no_expose] def readShapes : Except String (List Shape) := do
+  -- the checks on the whole graph, severities under negation among them, are the schema reader's
+  let _ ← readSchema G
+  let X := GIdx.build G
+  (shapeRoots X).mapM (readShape X [])
 
 end LeanRDF.Shacl

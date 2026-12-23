@@ -374,7 +374,7 @@ The other suites' test libraries are built by the pack's own build, and SHACL Co
 
 ## Constraints outside the shapes graph are not seen
 
-The shapes reader reads one graph: it does not follow `owl:imports`, does not read SHACL 1.2 `sh:shape` targets in the data graph, and treats a referenced shape without triples as a shape without constraints.
+The shapes reader reads one graph: it does not follow `owl:imports`, and does not read SHACL 1.2 `sh:shape` targets in the data graph.
 
 So a shapes graph whose constraints live in an imported file validates without them. Merge the files first. `sh:shape` is planned in [[changes#add-shacl12-core]].
 
@@ -387,7 +387,7 @@ So a shapes graph whose constraints live in an imported file validates without t
 
 The SHACL 1.2 draft leaves `sh:Debug` and `sh:Trace` results out of `sh:conforms` by default; LeanRDF counts results of every severity.
 
-A shapes graph that relies on the 1.2 default is reported as not conforming here. Below `sh:not` and other negative references it is the reverse, and data can conform here that violates there, until [[changes#tighten-shacl-reader]] refuses such shapes.
+A shapes graph that relies on the 1.2 default is reported as not conforming here. Below `sh:not` and other negative references counting them would be the reverse of strict, so such shapes are refused.
 
 - source:: SHACL 1.2 Core §6.9.1.2 (Working Draft, 17 December 2026)
 - impact:: scope

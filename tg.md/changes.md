@@ -524,7 +524,7 @@ The SHACL reader refuses ill-formed shapes whose constraint would be lost, and s
 
 Changes capability `shacl-core`. Depends on [[changes#reject-unsupported-shacl]]. Follows from [[decisions#Unsupported shapes are refused, not ignored]] and [[decisions#Every severity counts against conformance]].
 
-- status:: proposed
+- status:: applied
 
 ## add-shacl12-core
 

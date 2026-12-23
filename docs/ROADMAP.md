@@ -412,7 +412,7 @@ The W3C Data Shapes group publishes SHACL 1.2 and SPARQL 1.2 RL as Working Draft
 | Order | Change | What it gives |
 |---|---|---|
 | 0 | `reject-unsupported-shacl` (archived) | `proven` never covers a constraint the reader dropped |
-| 1 | `tighten-shacl-reader` | the same for ill-formed shapes, and for debug severities under negation |
+| 1 | `tighten-shacl-reader` (applied) | the same for ill-formed shapes, and for debug severities under negation |
 | 2 | `add-shacl12-core` | "a claim about this property carries its source and time", proven, with keys and other 1.2 components |
 | 3 | `add-sparql-rl-rules` | domain rules in the W3C syntax, under the same certificates |
 | 4 | `add-elpi-rule-search` | goal-directed Elpi search over domain rules, and what a refused query is missing |

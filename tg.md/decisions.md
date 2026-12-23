@@ -3319,13 +3319,16 @@ The shapes reader returns an error for a shape that uses something the validator
 
 **Context.** The theorems are about the schema the reader returns. The reader skipped what it did not know, so `sh:reifierShape`, `sh:sparql` or the typo `sh:minCuont` gave the verdict `proven` for shapes that lacked the constraint. On the W3C SHACL 1.2 Core tests, 32 of 173 reports conformed where a violation is expected.
 
-**Decision.** `Support.lean` holds two closed lists: the properties `readRaw` reads and those that do not affect validation. Any other property of the SHACL namespace on a shape is an error, as are parameters of constraint components the shapes graph declares, settings on reified parameters, unknown targets and `sh:entailment`. Declared shapes are checked even when no target reaches them, since the target may be the misspelt part. Deactivated shapes may use anything. Rejected: a warning beside the verdict, which agents do not read; a list of known unsupported properties, which misses typos and the next draft; a verdict of its own, since exit 3 already says that nothing was decided.
+**Decision.** `Support.lean` holds two closed lists: the properties `readRaw` reads and those that do not affect validation. Any other property of the SHACL namespace on a shape is an error, as are parameters of constraint components the shapes graph declares, settings on reified parameters, unknown targets and `sh:entailment`. Declared shapes, and every subject of a target or a constraint parameter, are checked even when no target reaches them, since the target may be the misspelt part; values of `sh:parameter` in a constraint component are exempt. Deactivated shapes may use anything. Rejected: a warning beside the verdict, which agents do not read; a list of known unsupported properties, which misses typos and the next draft; a verdict of its own, since exit 3 already says that nothing was decided.
+
+**Ill-formed shapes.** `tighten-shacl-reader` extends the rule to known properties whose constraint was still lost: two values of a single-valued property, an unusable pattern, a path node with two operators and a reference to an IRI without triples. Readings the W3C tests require are kept (`path-strange-001`, `qualified-001`). A rule is added when breaking it loses a constraint or makes the result depend on a choice; the rest of §6.12 is not checked.
 
 **Consequences.** Shapes graphs that relied on an ignored constraint now fail to load, with the shape and the property named. A constraint LeanRDF lacks can be kept in a deactivated shape. Each SHACL 1.2 feature moves from refused to read when its change implements it.
 
 - motivated_by:: [[constraints#SHACL Core]] {weight: primary}
 - motivated_by:: [[decisions#Elpi finds, Lean checks]] {weight: secondary, note: "a failure of untrusted code must surface as a refusal"}
 - introduced_by:: [[changes#reject-unsupported-shacl]]
+- changed_by:: [[changes#tighten-shacl-reader]]
 
 ## Every severity counts against conformance
 
@@ -3335,7 +3338,7 @@ A SHACL result of any severity makes the report not conform, also `sh:Debug` and
 
 **Decision.** Keep the 1.0 rule, decided on 2026-12-23: failing on a debug result errs on the safe side for a write gate. Rejected: a second verdict without the two severities, since each caller would have to say which one it means.
 
-**Consequences.** A shapes graph written for the 1.2 default can fail here and conform elsewhere. `sh:deactivated true` switches a shape off. Under negation the rule is not on the safe side: a node that fails only the debug shape in `sh:not` conforms here and violates under the 1.2 default. The planned [[changes#tighten-shacl-reader]] therefore refuses severities outside `sh:Violation`, `sh:Warning` and `sh:Info` on shapes read through a negative or mixed reference.
+**Consequences.** A shapes graph written for the 1.2 default can fail here and conform elsewhere. `sh:deactivated true` switches a shape off. Under negation the rule is not on the safe side: a node that fails only the debug shape in `sh:not` conforms here and violates under the 1.2 default. `Support.checkSeverities` therefore refuses severities outside `sh:Violation`, `sh:Warning` and `sh:Info` on shapes that a path with a negative or mixed reference leads to ([[changes#tighten-shacl-reader]]).
 
 - motivated_by:: [[constraints#SHACL Core]] {weight: primary}
 - introduced_by:: [[changes#add-shacl12-core]]

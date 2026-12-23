@@ -43,19 +43,29 @@ def Result.toJsonObj (r : Result) : Json :=
      ("messages", Json.arr (r.messages.map (Json.str ·.toNTriples)).toArray)]
 
 open Lean (Json) in
+-- @tg: implements:: [[openspec:shacl-core#The verdict counts what it checked]]
+/-- The number of pairs of a focus node and a shape that validation checks: those of the
+shapes that are not deactivated. -/
+def focusCount (G : Graph) (σ : Schema) : Nat :=
+  ((fociX (GIdx.build G) σ).filter fun (_, i) => !(σ.get i).deactivated).length
+
+open Lean (Json) in
 -- @tg: implements:: [[openspec:shacl-core#SHACL JSON verdict]]
 /-- The JSON verdict of a schema report: `proven` (exit 0) when the data conforms, by
 `validateSchema_conforms`; otherwise `rejected` (exit 1), the exit code of the command line,
-with the reason (`violation` or `undetermined`), each result (a violation, by
+with the reason (`violation` or `undetermined`), the number of shapes read and of focus pairs
+validated (`focusCount`), each result (a violation, by
 `validateSchema_sound`) and each undetermined focus node (by `validateSchema_undetermined`). -/
-def SchemaReport.toVerdict (σ : Schema) (rep : SchemaReport) : Json :=
+def SchemaReport.toVerdict (σ : Schema) (rep : SchemaReport) (focusNodes : Nat) : Json :=
   let thms := ["validateSchema_conforms"] ++
     (if rep.results.isEmpty then [] else ["validateSchema_sound"]) ++
     (if rep.undetermined.isEmpty then [] else ["validateSchema_undetermined"])
   Json.mkObj <|
     [("verdict", Json.str (if rep.conforms then "proven" else "rejected")),
      ("exit", Lean.toJson (if rep.conforms then 0 else 1 : Nat)),
-     ("conforms", Json.bool rep.conforms)] ++
+     ("conforms", Json.bool rep.conforms),
+     ("shapes", Lean.toJson σ.size),
+     ("focusNodes", Lean.toJson focusNodes)] ++
     (if rep.conforms then [] else
       [("reason", Json.str (if rep.results.isEmpty && !rep.undetermined.isEmpty then "undetermined"
         else "violation"))]) ++
@@ -90,7 +100,7 @@ def runCommand (args : List String) : IO (UInt32 × String) := do
     | .ok σ =>
       let rep := validateSchema G σ
       return (if rep.conforms then 0 else 1,
-        if json then (rep.toVerdict σ).compress else rep.toTurtle σ)
+        if json then (rep.toVerdict σ (focusCount G σ)).compress else rep.toTurtle σ)
   | _ => return fail usage
 
 end LeanRDF.Shacl

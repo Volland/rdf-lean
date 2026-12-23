@@ -105,7 +105,17 @@ All 98 W3C SHACL Core tests pass, and the skip list is empty.
 
 A shape that uses something LeanRDF does not implement is an **input error** (exit 3) that names the shape and the property. It is never validated without the constraint, because the report would then be a theorem about other shapes than yours. This covers SHACL 1.2 parameters such as `sh:reifierShape`, SPARQL constraints, parameters of constraint components your shapes graph declares, `sh:entailment`, and misspelt properties such as `sh:minCuont`. To keep such a constraint in the file, put it in a shape with `sh:deactivated true`. Annotations (`sh:name`, `sh:description`, `sh:order`, `sh:group`, `sh:defaultValue`) are read and do not affect validation.
 
-A result of any severity makes the report not conform, also `sh:Debug` and `sh:Trace`, which the SHACL 1.2 draft leaves out by default.
+An **ill-formed shape** is an input error too when reading it would lose a constraint or pick one of several values:
+
+- two values of `sh:severity`, `sh:deactivated`, `sh:datatype`, `sh:nodeKind`, `sh:flags`, `sh:closed`, `sh:uniqueLang` or `sh:qualifiedValueShapesDisjoint`;
+- a `sh:pattern` or `sh:flags` the regular expression engine cannot use;
+- a path node with two operators, such as `sh:inversePath` and `sh:zeroOrMorePath`;
+- a reference to an IRI the shapes graph says nothing about, such as `sh:node ex:Typo` (`sh:not []` is read);
+- an unsupported property on a node that has a target or a constraint parameter, typed as a shape or not.
+
+A result of any severity makes the report not conform, also `sh:Debug` and `sh:Trace`, which the SHACL 1.2 draft leaves out by default. Below a negation that reading would let more data conform, so a severity other than `sh:Violation`, `sh:Warning` and `sh:Info` is refused on a shape read through `sh:not`, `sh:xone` or the negative side of a qualified count.
+
+The JSON verdict says what was checked: `shapes`, the number of shapes read, and `focusNodes`, the number of pairs of a focus node and a shape. Both are 0 for an empty shapes graph.
 
 - **`owl:imports`** is not followed: merge imported shapes into the file first.
 

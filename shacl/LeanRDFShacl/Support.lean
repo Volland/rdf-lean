@@ -19,6 +19,12 @@ that lack it, with a theorem to show for it. `checkShape` therefore refuses a sh
 and `checkShapesGraph` refuses a shapes graph that asks for an entailment regime, selects focus
 nodes in a way the reader does not know, or declares an unsupported shape that no target reaches.
 A deactivated shape is ignored during validation, so what it uses does not matter.
+
+An ill-formed shape is refused too, when reading it would lose a constraint or pick one of several
+values: `checkShape` refuses two values of a single-valued property, the reader (`Read.lean`)
+refuses an unusable pattern, a path node with two operators and a reference to nothing, and
+`checkSeverities` refuses a severity the SHACL 1.2 draft leaves out of conformance where it
+stands under negation.
 -/
 
 namespace LeanRDF.Shacl
@@ -44,6 +50,21 @@ def nonValidating : List IRI :=
   ["name", "description", "order", "group", "defaultValue",
    "intent", "agentInstruction", "codeIdentifier", "codeType", "unit"].map sh.iri
 
+/-- The properties a shape has at most one value of: with two, the reader would pick one, or
+SHACL's syntax rules call the shape ill-formed. -/
+def singleValued : List IRI :=
+  [sh.severity, sh.datatype, sh.nodeKind, sh.flags, sh.closed, sh.uniqueLang,
+   sh.qualifiedValueShapesDisjoint]
+
+/-- The targets and constraint parameters: a node with one of them is a shape (SHACL 1.2 §2),
+typed or not. -/
+def shapeProperties : List IRI :=
+  (readProperties.filter fun p => ![sh.path, sh.deactivated, sh.severity, sh.message].contains p) ++
+    [sh.iri "target", sh.iri "targetWhere"]
+
+/-- The severities of the SHACL 1.2 default conformance. -/
+def countedSeverities : List Term := [sh.Violation, sh.Warning, sh.Info].map .iri
+
 /-- Whether an IRI is in the SHACL namespace. -/
 def isSh (p : IRI) : Bool := p.val.startsWith sh.ns
 
@@ -64,6 +85,9 @@ private def declaredParameters : List (IRI × Term) :=
         | _ => none
     else []
 
+private def several (n : Term) (p : IRI) : String :=
+  s!"{n.toNTriples} has several values of {(Term.iri p).toNTriples}, so reading it would pick one"
+
 private def unsupported (n : Term) (what : String) : String :=
   s!"{n.toNTriples} uses {what}, which LeanRDF does not support; \
     it is refused, not ignored, because the data would be validated without it"
@@ -73,9 +97,15 @@ private def unsupported (n : Term) (what : String) : String :=
 def isTrue (t : Term) : Bool := t == .lit (.typed "true" ⟨Xsd.ns ++ "boolean"⟩)
 
 -- @tg: implements:: [[openspec:shacl-core#Unsupported shapes are input errors]]
-/-- Refuse a shape that uses something the validator would leave out. -/
+-- @tg: implements:: [[openspec:shacl-core#Ill-formed shapes are input errors]] {note: "several values"}
+/-- Refuse a shape that uses something the validator would leave out, or that has two values of
+a single-valued property. -/
 @[no_expose] def checkShape (n : Term) : Except String Unit := do
-  if (valueNodesX X (.pred sh.deactivated) n).any isTrue then return
+  let deactivated := valueNodesX X (.pred sh.deactivated) n
+  if 1 < deactivated.length then throw (several n sh.deactivated)
+  if deactivated.any isTrue then return
+  for p in singleValued do
+    if 1 < (valueNodesX X (.pred p) n).length then throw (several n p)
   let declared := declaredParameters X
   for t in X.bySubj.get.getD n [] do
     if let .iri p := t.p then
@@ -92,21 +122,49 @@ def isTrue (t : Term) : Bool := t == .lit (.typed "true" ⟨Xsd.ns ++ "boolean"�
               throw (unsupported n s!"{(Term.iri q).toNTriples} on a reifier of its {(Term.iri p).toNTriples}")
 
 -- @tg: implements:: [[openspec:shacl-core#Unsupported shapes are input errors]]
+-- @tg: implements:: [[openspec:shacl-core#Ill-formed shapes are input errors]] {note: "undeclared shapes"}
 /-- Refuse a shapes graph that asks for something the reader would leave out: an entailment
-regime (SHACL §1.5), a target it does not know, or an unsupported shape that is declared but
-that no target reaches (its target may be the misspelt part). -/
+regime (SHACL §1.5), a target it does not know, or an unsupported or ill-formed shape that no
+target reaches (its target may be the misspelt part). Every declared shape is checked, and every
+subject of a target or a constraint parameter, except the values of `sh:parameter` in a
+constraint component, which declare a parameter and are no shapes. -/
 @[no_expose] def checkShapesGraph : Except String Unit := do
   if let t :: _ := withPred X (sh.iri "entailment") then
     throw (unsupported t.s s!"{(Term.iri (sh.iri "entailment")).toNTriples} {t.o.toNTriples}")
-  for p in ["target", "targetWhere"].map sh.iri do
-    for t in withPred X p do
-      checkShape X t.s
   for t in withPred X rdf.type do
     if t.o == .iri (sh.iri "ShapeClass") then
       throw (unsupported t.s (Term.iri (sh.iri "ShapeClass")).toNTriples)
-    if t.o == .iri sh.NodeShape || t.o == .iri sh.PropertyShape then
-      checkShape X t.s
+  let declarations := (withPred X (sh.iri "parameter")).filterMap fun t =>
+    if instB X t.s (.iri (sh.iri "ConstraintComponent")) then some t.o else none
+  let typed := ((withPred X rdf.type).filter fun t =>
+    t.o == .iri sh.NodeShape || t.o == .iri sh.PropertyShape).map (·.s)
+  let used := (shapeProperties.flatMap fun p => (withPred X p).map (·.s)).filter
+    (!declarations.contains ·)
+  for n in uniqF (typed ++ used) do
+    checkShape X n
 
 end
+
+-- @tg: implements:: [[openspec:shacl-core#Severities under negation]]
+/-- Refuse a severity the SHACL 1.2 default does not count on a shape that a path of references
+with a negative or mixed one leads to: there, counting it makes data conform that a 1.2
+processor reports. A deactivated shape is exempt, and so is what only it refers to. -/
+@[no_expose] def checkSeverities (σ : Schema) : Except String Unit := do
+  let refs := σ.refs
+  let mut todo : List Nat := refs.filterMap fun (i, j, p) =>
+    if p != .pos && !(σ.get i).deactivated then some j else none
+  let mut seen : Std.HashSet Nat := {}
+  for _ in [0:2 * refs.length + 1] do
+    match todo with
+    | [] => break
+    | i :: rest =>
+      todo := rest
+      let r := σ.get i
+      unless seen.contains i || r.deactivated do
+        seen := seen.insert i
+        unless countedSeverities.contains r.severity do
+          throw s!"{r.id.toNTriples} has the severity {r.severity.toNTriples} and is read through \
+            negation, where SHACL 1.0 and 1.2 give opposite answers"
+        todo := (r.comps.flatMap RComp.refs).map (·.1) ++ todo
 
 end LeanRDF.Shacl
