@@ -11,13 +11,8 @@ misc/condition-008 condition
 misc/condition-009 condition
 misc/condition-010 condition
 misc/condition-011 condition
-misc/deactivated-003 pending
-misc/message-002 pending
-misc/message-003 pending
-misc/severity-003 pending
 misc/severity-004 severity-default
 misc/severity-005 severity-default
-misc/severity-006 pending
 property/defaultValue-001 pending
 property/singleLine-001 at-risk
 property/values-001 pending

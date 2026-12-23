@@ -94,7 +94,7 @@ def LocalHolds (path : Option Path) : LocalComp → Term → Prop
 mutual
 /-- A focus node conforms to a shape (§3.4): the shape is deactivated, or every component holds. -/
 def Conforms : Shape → Term → Prop
-  | .mk _ path _ comps deact _ _, x => deact = true ∨ CompsHold path comps x
+  | .mk _ path _ comps deact _ _ _, x => deact = true ∨ CompsHold path comps x
 /-- Every component of a list holds. -/
 def CompsHold (path : Option Path) : List Component → Term → Prop
   | [], _ => True

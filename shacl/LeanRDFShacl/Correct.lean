@@ -441,17 +441,18 @@ theorem localResults_own {k : Ctx} {c : LocalComp} {x : Term} {r : Result}
 
 mutual
 theorem results_nil : ∀ (s : Shape) (x : Term), results X s x = [] ↔ Conforms G s x
-  | .mk id path tg comps deact sev msgs, x => by
+  | .mk id path tg comps deact sev msgs sets, x => by
     rw [results, Conforms]
     cases deact
     · simp only [Bool.false_eq_true, ↓reduceIte, false_or]
-      exact compsResults_nil ⟨id, path, sev, msgs⟩ comps x
+      exact compsResults_nil ⟨id, path, sev, msgs⟩ comps sets x
     · simp
-theorem compsResults_nil (k : Ctx) : ∀ (cs : List Component) (x : Term),
-    compsResults X k cs x = [] ↔ CompsHold G k.path cs x
-  | [], x => by simp [compsResults, CompsHold]
-  | c :: cs, x => by
-    rw [compsResults, CompsHold, List.append_eq_nil_iff, compResults_nil k c x, compsResults_nil k cs x]
+theorem compsResults_nil (k : Ctx) : ∀ (cs : List Component) (sets : List Setting) (x : Term),
+    compsResults X k cs sets x = [] ↔ CompsHold G k.path cs x
+  | [], _, x => by simp [compsResults, CompsHold]
+  | c :: cs, sets, x => by
+    rw [compsResults, CompsHold, List.append_eq_nil_iff, compResults_nil (k.setting sets.head?) c x,
+      compsResults_nil k cs sets.tail x, Ctx.setting_path]
 theorem compResults_nil (k : Ctx) : ∀ (c : Component) (x : Term),
     compResults X k c x = [] ↔ CompHolds G k.path c x
   | .loc c, x => by rw [compResults, CompHolds]; exact localResults_nil X k c x
@@ -576,21 +577,23 @@ private theorem own {k : Ctx} {P : Shape} {c : Component} {x : Term} {r : Result
 
 mutual
 theorem results_sound : ∀ (s : Shape) (x : Term) (r : Result), r ∈ results X s x → Violation G r
-  | .mk id path tg comps deact sev msgs, x, r, h => by
+  | .mk id path tg comps deact sev msgs sets, x, r, h => by
     rw [results] at h
     split at h
     · exact absurd h List.not_mem_nil
-    · exact compsResults_sound ⟨id, path, sev, msgs⟩ (.mk id path tg comps deact sev msgs) rfl rfl
-        comps (fun _ hc => hc) x r h
+    · exact compsResults_sound ⟨id, path, sev, msgs⟩ (.mk id path tg comps deact sev msgs sets) rfl rfl
+        comps (fun _ hc => hc) sets x r h
 theorem compsResults_sound (k : Ctx) (P : Shape) (hid : P.id = k.id) (hpath : P.path = k.path) :
-    ∀ (cs : List Component), (∀ c ∈ cs, c ∈ P.comps) → ∀ (x : Term) (r : Result),
-      r ∈ compsResults X k cs x → Violation G r
-  | [], _, _, _, h => absurd h List.not_mem_nil
-  | c :: cs, hcs, x, r, h => by
+    ∀ (cs : List Component), (∀ c ∈ cs, c ∈ P.comps) → ∀ (sets : List Setting) (x : Term)
+      (r : Result), r ∈ compsResults X k cs sets x → Violation G r
+  | [], _, _, _, _, h => absurd h List.not_mem_nil
+  | c :: cs, hcs, sets, x, r, h => by
     rw [compsResults, List.mem_append] at h
     rcases h with h | h
-    · exact compResults_sound k P hid hpath c (hcs c List.mem_cons_self) x r h
-    · exact compsResults_sound k P hid hpath cs (fun c hc => hcs c (List.mem_cons_of_mem _ hc)) x r h
+    · exact compResults_sound (k.setting sets.head?) P (by simpa using hid) (by simpa using hpath) c
+        (hcs c List.mem_cons_self) x r h
+    · exact compsResults_sound k P hid hpath cs (fun c hc => hcs c (List.mem_cons_of_mem _ hc))
+        sets.tail x r h
 theorem compResults_sound (k : Ctx) (P : Shape) (hid : P.id = k.id) (hpath : P.path = k.path) :
     ∀ (c : Component), c ∈ P.comps → ∀ (x : Term) (r : Result),
       r ∈ compResults X k c x → Violation G r

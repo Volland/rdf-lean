@@ -37,6 +37,30 @@ structure Ctx where
   severity : Term
   messages : List Term
 
+/-- The context of one component: its own severity and messages, if it has a setting. -/
+def Ctx.setting (k : Ctx) : Option Setting → Ctx
+  | some s => { k with severity := s.severity, messages := s.messages }
+  | none => k
+
+@[simp] theorem Ctx.setting_id (k : Ctx) (s : Option Setting) : (k.setting s).id = k.id := by
+  cases s <;> rfl
+
+@[simp] theorem Ctx.setting_path (k : Ctx) (s : Option Setting) : (k.setting s).path = k.path := by
+  cases s <;> rfl
+
+/-- Each component with its setting. -/
+def withSettings {α : Type} : List α → List Setting → List (α × Option Setting)
+  | [], _ => []
+  | c :: cs, ss => (c, ss.head?) :: withSettings cs ss.tail
+
+theorem mem_withSettings {α : Type} {c : α} {s : Option Setting} :
+    ∀ {cs : List α} {ss : List Setting}, (c, s) ∈ withSettings cs ss → c ∈ cs
+  | [], _, h => absurd h List.not_mem_nil
+  | _ :: cs, ss, h => by
+    rcases List.mem_cons.1 h with h | h
+    · cases h; exact List.mem_cons_self
+    · exact List.mem_cons_of_mem _ (mem_withSettings (cs := cs) (ss := ss.tail) h)
+
 /-- A result of the shape at a focus node. -/
 def Ctx.mk' (k : Ctx) (x : Term) (v : Option Term) (c : IRI) : Result :=
   { focus := x, path := k.path, value := v, source := k.id, component := c,
@@ -195,11 +219,11 @@ mutual
 -- @tg: implements:: [[openspec:shacl-core#Proven validator]]
 /-- The results of validating a focus node against a shape. -/
 def results : Shape → Term → List Result
-  | .mk id path _ comps deact sev msgs, x =>
-    if deact then [] else compsResults ⟨id, path, sev, msgs⟩ comps x
-def compsResults (k : Ctx) : List Component → Term → List Result
-  | [], _ => []
-  | c :: cs, x => compResults k c x ++ compsResults k cs x
+  | .mk id path _ comps deact sev msgs sets, x =>
+    if deact then [] else compsResults ⟨id, path, sev, msgs⟩ comps sets x
+def compsResults (k : Ctx) : List Component → List Setting → Term → List Result
+  | [], _, _ => []
+  | c :: cs, sets, x => compResults (k.setting sets.head?) c x ++ compsResults k cs sets.tail x
 def compResults (k : Ctx) : Component → Term → List Result
   | .loc c, x => localResults X k c x
   | .not s, x =>

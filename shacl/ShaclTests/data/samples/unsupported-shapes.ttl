@@ -1,10 +1,10 @@
 @prefix ex: <http://example.org/> .
 @prefix sh: <http://www.w3.org/ns/shacl#> .
 
-# A name must be a single line. sh:singleLine is SHACL 1.2, which LeanRDF does not implement, so
-# this shapes graph is an input error and never "conforms".
+# A name must not be empty, said in SPARQL. LeanRDF does not implement SPARQL constraints, so this
+# shapes graph is an input error and never "conforms".
 ex:PersonShape a sh:NodeShape ;
   sh:targetClass ex:Person ;
   sh:property ex:Name .
 ex:Name sh:path ex:name ;
-  sh:singleLine true .
+  sh:sparql [ sh:select "SELECT $this WHERE { $this ex:name \"\" }" ] .

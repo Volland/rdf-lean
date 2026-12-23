@@ -2,7 +2,7 @@
 
 - [x] 0.1 `reads`: the locality lemma, `depsX` and the universe stated over it; verified by `lake test` and unchanged theorem statements
 - [x] 0.2 `LocalComp` in `Component` and `RComp`, with one semantics, computation and correctness lemma; verified by the same
-- [ ] 0.3 Constraints as records with severity and messages; verified by the W3C reports of the 1.0 suite
+- [x] 0.3 A severity and messages for each component, beside the components; verified by the W3C reports of the 1.0 suite
 
 ## 1. Term tests and unions
 
@@ -34,8 +34,8 @@
 
 - [x] 5.1 `sh:shape` in the data graph and `sh:ShapeClass`; verified by tests `shape-001`, `targetClassImplicit-002`
 - [x] 5.1a Names without a shape in `leanrdf-shacl` and `leanrdf-gate`; verified by *A shape the shapes graph does not have* and *Explicit targets at the gate*
-- [ ] 5.2 `sh:severity`, `sh:message`, `sh:deactivated` on reified parameters; verified by their scenarios and tests `severity-003`, `severity-006`, `message-002`, `message-003`, `deactivated-003`
-- [ ] 5.3 Move the properties implemented from refused to read in `Support.lean`; verified by the scenarios of *Unsupported shapes are input errors*, as this change modifies them, in `shacl/` and `gate/`
+- [x] 5.2 `sh:severity`, `sh:message`, `sh:deactivated` on reified parameters; verified by their scenarios and tests `severity-003`, `severity-006`, `message-002`, `message-003`, `deactivated-003`
+- [x] 5.3 Move the properties implemented from refused to read in `Support.lean`; verified by the scenarios of *Unsupported shapes are input errors*, as this change modifies them, in `shacl/` and `gate/`
 
 ## 6. Example and docs
 

@@ -205,11 +205,11 @@ def resultsR : Nat → List (Term × Nat) → Term → Nat → List Result
   | n + 1, anc, v, j =>
     let r := σ.get j
     if r.deactivated then []
-    else r.comps.flatMap fun
-      | .property l =>
+    else (withSettings r.comps r.settings).flatMap fun
+      | (.property l, _) =>
         ((vals X r.path v).filter fun w => cB w l && !anc.contains (w, l)).flatMap fun w =>
           resultsR n ((w, l) :: anc) w l
-      | c => compResultsR X r.ctx (fun w l => !cB w l) (fun w l => !pB w l) c v
+      | (c, s) => compResultsR X (r.ctx.setting s) (fun w l => !cB w l) (fun w l => !pB w l) c v
 
 end
 

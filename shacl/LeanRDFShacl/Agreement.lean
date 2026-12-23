@@ -85,7 +85,7 @@ abbrev C2 (G : Graph) (σ : Schema) : Term → Nat → Prop := fun v j => ¬ pos
 mutual
 theorem rep_good : ∀ (s : Shape) (k : Nat), Rep σ k s →
     ∀ x, (certain G σ x k ↔ ¬ Conforms G s x) ∧ (possible G σ x k ↔ ¬ Conforms G s x)
-  | .mk id path tg comps deact sev msgs, k, h, x => by
+  | .mk id path tg comps deact sev msgs sets, k, h, x => by
     obtain ⟨-, -, hp, hd, -, -, hc⟩ := h
     have hcs := compsRep_good comps _ hc path x
     rw [certain_iff, possible_iff]
@@ -204,7 +204,7 @@ theorem typing_of_rep {s : Shape} {k : Nat} (h : Rep σ k s) (x : Term) :
 /-- An index standing for a tree has the tree's node, path and components. -/
 theorem rep_comp {s : Shape} {k : Nat} (h : Rep σ k s) {rc : RComponent} (hrc : rc ∈ (σ.get k).comps) :
     (σ.get k).id = s.id ∧ (σ.get k).path = s.path ∧ ∃ c ∈ s.comps, CompRep σ rc c := by
-  obtain ⟨id, path, tg, comps, deact, sev, msgs⟩ := s
+  obtain ⟨id, path, tg, comps, deact, sev, msgs, sets⟩ := s
   obtain ⟨-, hi, hp, -, -, -, hc⟩ := h
   refine ⟨hi, hp, ?_⟩
   clear hi hp
@@ -251,7 +251,7 @@ variable {σ σ' : Schema}
 
 mutual
 theorem rep_mono (hσ : Sub σ σ') : ∀ (s : Shape) (k : Nat), Rep σ k s → Rep σ' k s
-  | .mk id path tg comps deact sev msgs, k, h => by
+  | .mk id path tg comps deact sev msgs sets, k, h => by
     obtain ⟨hk, h1, h2, h3, h4, h5, h6⟩ := h
     obtain ⟨hk', hg⟩ := hσ k hk
     simp only [Rep, hg]
@@ -344,15 +344,15 @@ theorem SpecRest.map {β γ : Type} {acc : FlatAcc} {P : Schema → β → Prop}
 mutual
 theorem flatShape_spec (top : Bool) : ∀ (s : Shape) (acc : FlatAcc), FlatInv acc →
     SpecShape top acc s (flatShape top acc s)
-  | .mk id path tg comps deact sev msgs, acc, hi => by
+  | .mk id path tg comps deact sev msgs sets, acc, hi => by
     have h := flatComps_spec comps acc hi
     obtain ⟨⟨l, hl⟩, hi1, hc, hn⟩ := h
     simp only [flatShape]
     generalize flatComps acc comps = r at hl hi1 hc hn
-    have hsub := sub_append r.1 [(⟨id, path, if top then tg else [], r.2, deact, sev, msgs⟩,
-      .mk id path tg comps deact sev msgs)]
+    have hsub := sub_append r.1 [(⟨id, path, if top then tg else [], r.2, deact, sev, msgs, sets⟩,
+      .mk id path tg comps deact sev msgs sets)]
     refine ⟨⟨l ++ _, by rw [hl, List.append_assoc]⟩, fun k p hk => ?_,
-      ⟨⟨id, path, if top then tg else [], r.2, deact, sev, msgs⟩, by simp, rfl⟩,
+      ⟨⟨id, path, if top then tg else [], r.2, deact, sev, msgs, sets⟩, by simp, rfl⟩,
       fun k p hk hkp hne => ?_⟩
     · by_cases hk' : k < r.1.length
       · rw [List.getElem?_append_left hk'] at hk
@@ -362,9 +362,9 @@ theorem flatShape_spec (top : Bool) : ∀ (s : Shape) (acc : FlatAcc), FlatInv a
         subst hk2
         rw [List.getElem?_append_right (by omega)] at hk
         simp at hk; subst hk
-        have hget : (r.1 ++ [((⟨id, path, if top then tg else [], r.2, deact, sev, msgs⟩ : RShape),
-            Shape.mk id path tg comps deact sev msgs)]).schema.get r.1.length =
-            (⟨id, path, if top then tg else [], r.2, deact, sev, msgs⟩ : RShape) := by
+        have hget : (r.1 ++ [((⟨id, path, if top then tg else [], r.2, deact, sev, msgs, sets⟩ : RShape),
+            Shape.mk id path tg comps deact sev msgs sets)]).schema.get r.1.length =
+            (⟨id, path, if top then tg else [], r.2, deact, sev, msgs, sets⟩ : RShape) := by
           rw [FlatAcc.get_schema]; simp
         unfold Rep
         rw [hget, FlatAcc.size_schema]

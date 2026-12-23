@@ -53,8 +53,8 @@ private def shape (body : String) : String := "ex:S a sh:NodeShape ; sh:targetNo
 #guard read (shape "ex:note \"x\" . ex:C a sh:ConstraintComponent ; sh:parameter [ sh:path ex:germanLabel ] .") 1
 
 -- @tg: verifies:: [[openspec:shacl-core#Unsupported shapes are input errors#A setting on a reified parameter is refused]] {level: unit}
-#guard refused (shape "sh:property ex:P . ex:P sh:path ex:age ; sh:minCount 1 {| sh:severity sh:Warning |} .")
-  "shacl#severity> on a reifier"
+#guard refused (shape "sh:property ex:P . ex:P sh:path ex:age ; sh:minCount 1 {| sh:severty sh:Warning |} .")
+  "shacl#severty> on a reifier of its <http://www.w3.org/ns/shacl#minCount>"
 
 -- @tg: verifies:: [[openspec:shacl-core#Unsupported shapes are input errors#Unknown targets and entailment are refused]] {level: unit}
 #guard refused "ex:S sh:targetWhere [ sh:class ex:C ] ; sh:nodeKind sh:IRI ." "shacl#targetWhere>"
@@ -128,7 +128,7 @@ private def field (out k : String) : Option Lean.Json :=
   let (code, out) ← runCommand ["validate", "--data", "ShaclTests/data/samples/people.ttl",
     "--shapes", "ShaclTests/data/samples/unsupported-shapes.ttl", "--json"]
   unless code == 3 && field out "verdict" == some (.str "input-error") &&
-      (out.splitOn "shacl#singleLine>").length == 2 do
+      (out.splitOn "shacl#sparql>").length == 2 do
     throw (IO.userError s!"exit {code}\n{out}")
 
 -- @tg: verifies:: [[openspec:shacl12-core#Explicit shape targets#A shape the shapes graph does not have]] {level: e2e}

@@ -234,4 +234,49 @@ private def missing (shapes data : String) : List (String × String) :=
 #guard missing person "ex:alice sh:shape ex:Missing ." == [(ex "alice", ex "Missing")]
 #guard missing person "ex:alice sh:shape ex:PersonShape ." == []
 
+/-! ## Settings per constraint -/
+
+/-- The components and severities of the report of both validators. -/
+private def severities (shapes data : String) : List (String × String) :=
+  let brief (rs : List Result) := rs.map fun r =>
+    (((r.component.val.splitOn "#").getLastD "").replace "ConstraintComponent" "",
+     ((r.severity.toNTriples.splitOn "#").getLastD "").replace ">" "")
+  match readShapes (ttl shapes), readSchema (ttl shapes) with
+  | .ok S, .ok σ =>
+    let a := brief (validate (ttl data) S).results
+    if a == brief (validateSchema (ttl data) σ).results then a else [("differ", "")]
+  | _, _ => [("unread", "")]
+
+private def counts : String := "ex:S sh:targetNode ex:x ; sh:property [ sh:path ex:p ;
+  sh:minCount 1 {| sh:severity sh:Warning |} ; sh:maxCount 1 ] ."
+
+-- @tg: verifies:: [[openspec:shacl12-core#Settings per constraint#One constraint is a warning]] {level: unit}
+#guard severities counts "" == [("MinCount", "Warning")]
+#guard severities counts "ex:x ex:p 1, 2 ." == [("MaxCount", "Violation")]
+
+-- @tg: verifies:: [[openspec:shacl12-core#Settings per constraint#One constraint is deactivated]] {level: unit}
+#guard reports "ex:S sh:targetNode ex:x ; sh:property [ sh:path ex:p ; sh:minCount 1 {| sh:deactivated true |} ] ."
+  "" []
+
+-- @tg: verifies:: [[openspec:shacl12-core#Settings per constraint#A deactivated reference]] {level: unit}
+#guard reports "ex:S sh:targetNode ex:x ; sh:property ex:P {| sh:deactivated true |} .
+  ex:P sh:path ex:p ; sh:minCount 1 ." "" []
+
+-- @tg: verifies:: [[openspec:shacl12-core#Settings per constraint#An unsupported parameter may be deactivated]] {level: unit}
+#guard reports "ex:S sh:targetNode ex:x ; sh:singleLine true {| sh:deactivated true |} ." "" []
+
+-- @tg: verifies:: [[openspec:shacl12-core#Refused settings#Two severities on one constraint are refused]] {level: unit}
+#guard refused "ex:S sh:targetNode \"x\" ; sh:pattern \"a\" {| sh:severity sh:Info |} ;
+  sh:flags \"i\" {| sh:severity sh:Warning |} ." "shacl#severity>"
+
+-- @tg: verifies:: [[openspec:shacl12-core#Refused settings#A severity on a property reference is refused]] {level: unit}
+#guard refused "ex:S sh:targetNode ex:x ; sh:property ex:P {| sh:severity sh:Info |} . ex:P sh:path ex:p ."
+  "shacl#severity> on a reifier of its <http://www.w3.org/ns/shacl#property>"
+
+-- @tg: verifies:: [[openspec:shacl12-core#Refused settings#A debug constraint under negation is refused]] {level: unit}
+#guard refused "ex:S sh:targetNode ex:x ; sh:not [ sh:class ex:C {| sh:severity sh:Debug |} ] ." "shacl#Debug>"
+
+-- @tg: verifies:: [[openspec:shacl12-core#Every severity counts#A debug result fails validation]] {level: unit}
+#guard severities "ex:S sh:targetNode ex:x ; sh:class ex:C {| sh:severity sh:Debug |} ." "" == [("Class", "Debug")]
+
 end LeanRDF.Shacl.Tests12

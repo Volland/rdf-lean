@@ -52,12 +52,13 @@ structure RShapeOf (ρ : Type) where
   deactivated : Bool
   severity : Term
   messages : List Term
+  settings : List Setting
 
 /-- A shape of a schema. -/
 abbrev RShape := RShapeOf Nat
 
 instance {ρ : Type} : Inhabited (RShapeOf ρ) :=
-  ⟨⟨.iri default, none, [], [], false, .iri sh.Violation, []⟩⟩
+  ⟨⟨.iri default, none, [], [], false, .iri sh.Violation, [], []⟩⟩
 
 /-- Shapes numbered by their position, with references held as indices. -/
 structure Schema where
@@ -159,9 +160,9 @@ mutual
 /-- Number a tree shape after its subshapes: the extended list of shapes, each with the tree
 it stands for, and the index of the shape. Only a shape read with `top` keeps its targets. -/
 def flatShape (top : Bool) (acc : FlatAcc) : Shape → FlatAcc × Nat
-  | s@(.mk id path tg comps deact sev msgs) =>
+  | s@(.mk id path tg comps deact sev msgs sets) =>
     let r := flatComps acc comps
-    (r.1 ++ [(⟨id, path, if top then tg else [], r.2, deact, sev, msgs⟩, s)], r.1.length)
+    (r.1 ++ [(⟨id, path, if top then tg else [], r.2, deact, sev, msgs, sets⟩, s)], r.1.length)
 def flatComps (acc : FlatAcc) : List Component → FlatAcc × List RComponent
   | [] => (acc, [])
   | c :: cs =>
@@ -220,7 +221,7 @@ mutual
 components, with each reference an index standing for the referenced tree. Targets are not
 compared. -/
 def Rep (σ : Schema) (k : Nat) : Shape → Prop
-  | .mk id path _ comps deact sev msgs =>
+  | .mk id path _ comps deact sev msgs _ =>
     k < σ.size ∧ (σ.get k).id = id ∧ (σ.get k).path = path ∧ (σ.get k).deactivated = deact ∧
       (σ.get k).severity = sev ∧ (σ.get k).messages = msgs ∧ CompsRep σ (σ.get k).comps comps
 def CompsRep (σ : Schema) : List RComponent → List Component → Prop

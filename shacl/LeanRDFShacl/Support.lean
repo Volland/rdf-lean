@@ -88,6 +88,13 @@ private def declaredParameters : List (IRI × Term) :=
         | _ => none
     else []
 
+-- @tg: implements:: [[openspec:shacl12-core#Settings per constraint]]
+/-- The values of `q` on the reifiers of the triple `n p v`. -/
+@[no_expose] def reifiedValues (n : Term) (p : IRI) (v q : Term) : List Term :=
+  match q with
+  | .iri q => (reifiersX X (some (.pred p)) n v).flatMap (valueNodesX X (.pred q))
+  | _ => []
+
 private def several (n : Term) (p : IRI) : String :=
   s!"{n.toNTriples} has several values of {(Term.iri p).toNTriples}, so reading it would pick one"
 
@@ -99,6 +106,26 @@ private def unsupported (n : Term) (what : String) : String :=
 (`"1"^^xsd:boolean` does not, as the W3C test `uniqueLang-002` checks). -/
 def isTrue (t : Term) : Bool := t == .lit (.typed "true" ⟨Xsd.ns ++ "boolean"⟩)
 
+/-- Whether the constraint of the triple `n p v` is deactivated. -/
+@[no_expose] def deactivatedTriple (n : Term) (p : IRI) (v : Term) : Bool :=
+  (reifiedValues X n p v (.iri sh.deactivated)).any isTrue
+
+/-- The values of a parameter whose constraints are not deactivated. -/
+@[no_expose] def activeValues (n : Term) (p : IRI) : List Term :=
+  (valueNodesX X (.pred p) n).filter fun v => !deactivatedTriple X n p v
+
+/-- The properties of a shape that are no parameters: targets, path and the shape's settings. -/
+def structural : List IRI :=
+  [sh.targetNode, sh.targetClass, sh.targetSubjectsOf, sh.targetObjectsOf, sh.path,
+   sh.deactivated, sh.severity, sh.message]
+
+/-- Whether a reifier of a triple with predicate `p` may have the property `q`: any parameter,
+also one LeanRDF does not implement, may be deactivated, and one it reads may have a severity
+and a message. A severity or message of `sh:property` would compete with the property shape's. -/
+def settingAllowed (p q : IRI) : Bool :=
+  !structural.contains p && (q == sh.deactivated ||
+    (readProperties.contains p && p != sh.property && (q == sh.severity || q == sh.message)))
+
 -- @tg: implements:: [[openspec:shacl-core#Unsupported shapes are input errors]]
 -- @tg: implements:: [[openspec:shacl-core#Ill-formed shapes are input errors]] {note: "several values"}
 /-- Refuse a shape that uses something the validator would leave out, or that has two values of
@@ -108,21 +135,26 @@ a single-valued property. -/
   if 1 < deactivated.length then throw (several n sh.deactivated)
   if deactivated.any isTrue then return
   for p in singleValued do
-    if 1 < (valueNodesX X (.pred p) n).length then throw (several n p)
+    if 1 < (activeValues X n p).length then throw (several n p)
   let declared := declaredParameters X
   for t in X.bySubj.get.getD n [] do
     if let .iri p := t.p then
+      if deactivatedTriple X n p t.o then continue
       if isSh p && !readProperties.contains p && !nonValidating.contains p then
         throw (unsupported n (Term.iri p).toNTriples)
       if let some c := declared.lookup p then
         throw (unsupported n s!"{(Term.iri p).toNTriples}, a parameter of the constraint component {c.toNTriples}")
   for t in withPred X rdf.reifies do
-    if let .triple s (.iri p) _ := t.o then
+    if let .triple s (.iri p) v := t.o then
       if s == n && isSh p then
+        if (reifiedValues X n p v (.iri sh.deactivated)).length > 1 then
+          if (uniqF (reifiedValues X n p v (.iri sh.deactivated))).length > 1 then
+            throw (several n sh.deactivated)
         for u in X.bySubj.get.getD t.s [] do
           if let .iri q := u.p then
             if isSh q then
-              throw (unsupported n s!"{(Term.iri q).toNTriples} on a reifier of its {(Term.iri p).toNTriples}")
+              let what := s!"{(Term.iri q).toNTriples} on a reifier of its {(Term.iri p).toNTriples}"
+              unless settingAllowed p q do throw (unsupported n what)
 
 -- @tg: implements:: [[openspec:shacl12-core#Explicit shape targets]]
 /-- The nodes of a shapes graph that are shapes by themselves: typed as one, or a subject of a
@@ -169,6 +201,10 @@ processor reports. A deactivated shape is exempt, and so is what only it refers 
       let r := σ.get i
       unless seen.contains i || r.deactivated do
         seen := seen.insert i
+        -- a constraint's own severity counts like the shape's
+        if let some s := r.settings.find? fun s => !countedSeverities.contains s.severity then
+          throw s!"{r.id.toNTriples} has a constraint with the severity {s.severity.toNTriples} \
+            and is read through negation, where SHACL 1.0 and 1.2 give opposite answers"
         unless countedSeverities.contains r.severity do
           throw s!"{r.id.toNTriples} has the severity {r.severity.toNTriples} and is read through \
             negation, where SHACL 1.0 and 1.2 give opposite answers"

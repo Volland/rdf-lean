@@ -577,33 +577,37 @@ theorem resultsR_sound (X : GIdx G) (σ : Schema) {U : List (Term × Nat)} (hU :
       r ∈ resultsR X σ cB pB n anc v j → ViolationR G σ r
   | 0, _, _, _, _, _, h => absurd h List.not_mem_nil
   | n + 1, anc, v, j, hv, hcv, h => by
-    have own : ∀ c ∈ (σ.get j).comps,
-        r ∈ compResultsR X (σ.get j).ctx (fun w l => !cB w l) (fun w l => !pB w l) c v →
+    have own : ∀ c ∈ (σ.get j).comps, ∀ s,
+        r ∈ compResultsR X ((σ.get j).ctx.setting s) (fun w l => !cB w l) (fun w l => !pB w l) c v →
           ViolationR G σ r := by
-      intro c hcc hr
+      intro c hcc s hr
       obtain ⟨hs, hcomp, hf⟩ := compResultsR_own X hr
+      rw [Ctx.setting_id] at hs
       refine ⟨j, Schema.lt_of_mem_comps σ hcc, hs.symm, c, hcc, hcomp.symm, ?_, fun hh => ?_⟩
       · rw [hf, typing_violates]; exact ((hc v j).1 hcv).2
       · rw [hf] at hh
-        have hnil := (compResultsR_nil X (σ.get j).ctx (fun w l => !cB w l) (fun w l => !pB w l) c v).2
-          (CompHoldsR.mono_on (fun w hw l hl hn => ?_) (fun w hw l hl hn => ?_) hh)
+        have e : ((σ.get j).ctx.setting s).path = (σ.get j).path := Ctx.setting_path _ s
+        have hnil := (compResultsR_nil X ((σ.get j).ctx.setting s) (fun w l => !cB w l)
+          (fun w l => !pB w l) c v).2
+          (CompHoldsR.mono_on (fun w hw l hl hn => ?_) (fun w hw l hl hn => ?_) (e.symm ▸ hh))
         · rw [hnil] at hr; exact absurd hr List.not_mem_nil
         · obtain ⟨q, hq⟩ : ∃ q, (l, q) ∈ c.refs :=
             (RComp.mem_posRefs.1 hl).elim (fun h => ⟨_, h⟩) (fun h => ⟨_, h⟩)
-          have hwl := hU v j hv c hcc w hw l q hq
+          have hwl := hU v j hv c hcc w (e ▸ hw) l q hq
           cases e : cB w l
           · rfl
           · exact absurd ((hc w l).1 e).2 hn
         · obtain ⟨q, hq⟩ : ∃ q, (l, q) ∈ c.refs :=
             (RComp.mem_negRefs.1 hl).elim (fun h => ⟨_, h⟩) (fun h => ⟨_, h⟩)
-          have hwl := hU v j hv c hcc w hw l q hq
+          have hwl := hU v j hv c hcc w (e ▸ hw) l q hq
           intro hpos
           have : pB w l = true := (hp w l).2 ⟨hwl, hpos⟩
           simp [this] at hn
     simp only [resultsR] at h
     split at h
     · exact absurd h List.not_mem_nil
-    · obtain ⟨c, hcc, hr⟩ := List.mem_flatMap.1 h
+    · obtain ⟨⟨c, s⟩, hm, hr⟩ := List.mem_flatMap.1 h
+      have hcc := mem_withSettings hm
       cases c with
       | property l =>
         obtain ⟨w, hw, hr⟩ := List.mem_flatMap.1 hr
@@ -611,7 +615,7 @@ theorem resultsR_sound (X : GIdx G) (σ : Schema) {U : List (Term × Nat)} (hU :
         have hwl : (w, l) ∈ U :=
           hU v j hv _ hcc w ((mem_vals X).1 hw.1) l .pos (by simp [RComp.refs])
         exact resultsR_sound X σ hU hc hp n _ w l hwl hw.2.1 hr
-      | _ => exact own _ hcc hr
+      | _ => exact own _ hcc _ hr
 
 -- @tg: implements:: [[openspec:shacl-core#Proven schema validator]]
 /-- The schema report conforms exactly when the data graph conforms to the schema. -/

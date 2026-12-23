@@ -169,7 +169,7 @@ private def propertiesByClass : List (Term × IRI) :=
 /-- Read the shape at node `n`, with the shapes it refers to left as their nodes. -/
 @[no_expose] def readRaw (n : Term) : Except String (RShapeOf Term) := do
   checkShape X n
-  let o := objsX X n
+  let o := activeValues X n
   let path ← match o sh.path with
     | [] => pure none
     | [p] => some <$> readPath X (G.size + 1) p
@@ -191,25 +191,27 @@ private def propertiesByClass : List (Term × IRI) :=
           nothing about"
     return s
   let lc : LocalComp → RComp Term := .loc
-  let mut comps : Array (RComp Term) := #[]
+  -- each component with the parameter triples it is read from, whose reifiers hold its settings
+  let mut comps : Array (RComp Term × List (IRI × Term)) := #[]
+  let triples (p : IRI) : List (IRI × Term) := (o p).map (p, ·)
   let classes (v : Term) : Except String (List Term) := do
     (← unionOf X v).mapM fun c => .iri <$> iriOf c
-  for c in o sh.class do comps := comps.push (lc <| .class_ (← classes c))
-  for c in o sh.rootClass do comps := comps.push (lc <| .rootClass (← classes c))
+  for c in o sh.class do comps := comps.push (lc <| .class_ (← classes c), [(sh.class, c)])
+  for c in o sh.rootClass do comps := comps.push (lc <| .rootClass (← classes c), [(sh.rootClass, c)])
   for d in o sh.datatype do
-    comps := comps.push (lc <| .test (.datatype (← (← unionOf X d).mapM iriOf)))
+    comps := comps.push (lc <| .test (.datatype (← (← unionOf X d).mapM iriOf)), [(sh.datatype, d)])
   for k in o sh.nodeKind do
     let kinds ← (← unionOf X k).mapM nodeKindOf
     if (match k with | .bnode _ => true | _ => false) && !kinds.all plainKind then
       throw s!"a combined node kind in a list at {n.toNTriples}"
-    comps := comps.push (lc <| .test (.nodeKind kinds))
-  for v in o sh.minCount do comps := comps.push (lc <| .minCount (← natOf v))
-  for v in o sh.maxCount do comps := comps.push (lc <| .maxCount (← natOf v))
+    comps := comps.push (lc <| .test (.nodeKind kinds), [(sh.nodeKind, k)])
+  for v in o sh.minCount do comps := comps.push (lc <| .minCount (← natOf v), [(sh.minCount, v)])
+  for v in o sh.maxCount do comps := comps.push (lc <| .maxCount (← natOf v), [(sh.maxCount, v)])
   for (p, b) in [(sh.minExclusive, Bound.minExclusive), (sh.minInclusive, .minInclusive),
       (sh.maxExclusive, .maxExclusive), (sh.maxInclusive, .maxInclusive)] do
-    for v in o p do comps := comps.push (lc <| .test (.range b v))
-  for v in o sh.minLength do comps := comps.push (lc <| .test (.minLength (← natOf v)))
-  for v in o sh.maxLength do comps := comps.push (lc <| .test (.maxLength (← natOf v)))
+    for v in o p do comps := comps.push (lc <| .test (.range b v), [(p, v)])
+  for v in o sh.minLength do comps := comps.push (lc <| .test (.minLength (← natOf v)), [(sh.minLength, v)])
+  for v in o sh.maxLength do comps := comps.push (lc <| .test (.maxLength (← natOf v)), [(sh.maxLength, v)])
   let flags := match o sh.flags with
     | .lit l :: _ => l.lexical
     | _ => ""
@@ -219,42 +221,46 @@ private def propertiesByClass : List (Term × IRI) :=
       unless deactivated do
         if let .error e := Text.Regex.compile l.lexical flags then
           throw s!"{n.toNTriples} has the unusable pattern {v.toNTriples}: {e}"
-      comps := comps.push (lc <| .test (.pattern l.lexical flags))
+      comps := comps.push (lc <| .test (.pattern l.lexical flags), (sh.pattern, v) :: triples sh.flags)
     | _ => throw s!"sh:pattern of {n.toNTriples} is not a literal"
   for l in o sh.languageIn do
     let tags := (← listOf X l).filterMap fun
       | .lit lit => some lit.lexical
       | _ => none
-    comps := comps.push (lc <| .test (.languageIn tags))
-  if ← flagOf (o sh.uniqueLang) then comps := comps.push (lc .uniqueLang)
+    comps := comps.push (lc <| .test (.languageIn tags), [(sh.languageIn, l)])
+  if ← flagOf (o sh.uniqueLang) then comps := comps.push (lc .uniqueLang, triples sh.uniqueLang)
   let pairPath := readPath X (G.size + 1)
-  for p in o sh.equals do comps := comps.push (lc <| .equals (← pairPath p))
-  for p in o sh.disjoint do comps := comps.push (lc <| .disjoint (← pairPath p))
-  for p in o sh.lessThan do comps := comps.push (lc <| .lessThan (← pairPath p))
-  for p in o sh.lessThanOrEquals do comps := comps.push (lc <| .lessThanOrEquals (← pairPath p))
-  for p in o sh.subsetOf do comps := comps.push (lc <| .subsetOf (← pairPath p))
-  for s in o sh.not do comps := comps.push (.not (← sub s))
-  for l in o sh.and do comps := comps.push (.and (← (← listOf X l).mapM sub))
-  for l in o sh.or do comps := comps.push (.or (← (← listOf X l).mapM sub))
-  for l in o sh.xone do comps := comps.push (.xone (← (← listOf X l).mapM sub))
-  for s in o sh.node do comps := comps.push (.node (← sub s))
+  for p in o sh.equals do comps := comps.push (lc <| .equals (← pairPath p), [(sh.equals, p)])
+  for p in o sh.disjoint do comps := comps.push (lc <| .disjoint (← pairPath p), [(sh.disjoint, p)])
+  for p in o sh.lessThan do comps := comps.push (lc <| .lessThan (← pairPath p), [(sh.lessThan, p)])
+  for p in o sh.lessThanOrEquals do comps := comps.push (lc <| .lessThanOrEquals (← pairPath p), [(sh.lessThanOrEquals, p)])
+  for p in o sh.subsetOf do comps := comps.push (lc <| .subsetOf (← pairPath p), [(sh.subsetOf, p)])
+  for s in o sh.not do comps := comps.push (.not (← sub s), [(sh.not, s)])
+  for l in o sh.and do comps := comps.push (.and (← (← listOf X l).mapM sub), [(sh.and, l)])
+  for l in o sh.or do comps := comps.push (.or (← (← listOf X l).mapM sub), [(sh.or, l)])
+  for l in o sh.xone do comps := comps.push (.xone (← (← listOf X l).mapM sub), [(sh.xone, l)])
+  for s in o sh.node do comps := comps.push (.node (← sub s), [(sh.node, s)])
   for s in o sh.property do
     if (objsX X s sh.path).isEmpty then
       throw s!"{n.toNTriples} has the property shape {s.toNTriples}, which has no sh:path"
-    comps := comps.push (.property (← sub s))
+    comps := comps.push (.property (← sub s), [(sh.property, s)])
   for q in o sh.qualifiedValueShape do
     let qs ← sub q
     -- sibling shapes (§4.7.3): the qualified value shapes of the other property shapes of the
     -- shapes that have this one as a property
     let sibs ← if ← flagOf (o sh.qualifiedValueShapesDisjoint) then
         let others := (subjsX X sh.property n).flatMap fun parent =>
-          (objsX X parent sh.property).flatMap fun ps => objsX X ps sh.qualifiedValueShape
+          (activeValues X parent sh.property).flatMap fun ps => activeValues X ps sh.qualifiedValueShape
         ((uniq others).filter (· != q)).mapM sub
       else pure []
-    for m in o sh.qualifiedMinCount do comps := comps.push (.qualifiedMin qs (← natOf m) sibs)
-    for m in o sh.qualifiedMaxCount do comps := comps.push (.qualifiedMax qs (← natOf m) sibs)
-  for s in o sh.someValue do comps := comps.push (.someValue (← sub s))
-  for s in o sh.memberShape do comps := comps.push (.memberShape (← sub s))
+    let from_ (p : IRI) (m : Term) : List (IRI × Term) :=
+      [(sh.qualifiedValueShape, q), (p, m)] ++ triples sh.qualifiedValueShapesDisjoint
+    for m in o sh.qualifiedMinCount do
+      comps := comps.push (.qualifiedMin qs (← natOf m) sibs, from_ sh.qualifiedMinCount m)
+    for m in o sh.qualifiedMaxCount do
+      comps := comps.push (.qualifiedMax qs (← natOf m) sibs, from_ sh.qualifiedMaxCount m)
+  for s in o sh.someValue do comps := comps.push (.someValue (← sub s), [(sh.someValue, s)])
+  for s in o sh.memberShape do comps := comps.push (.memberShape (← sub s), [(sh.memberShape, s)])
   let required ← flagOf (o sh.reificationRequired)
   if (o sh.reifierShape).isEmpty && !(o sh.reificationRequired).isEmpty then
     throw s!"{n.toNTriples} has sh:reificationRequired and no sh:reifierShape"
@@ -262,27 +268,41 @@ private def propertiesByClass : List (Term × IRI) :=
     unless deactivated do
       unless (match path with | some (.pred _) => true | _ => false) do
         throw s!"{n.toNTriples} has sh:reifierShape and no sh:path that is an IRI"
-    comps := comps.push (.reifierShape (← sub s) required)
+    comps := comps.push (.reifierShape (← sub s) required,
+      (sh.reifierShape, s) :: triples sh.reificationRequired)
   let byTypes := (o sh.closed).contains (.iri sh.ByTypes)
   let closed ← if byTypes then pure true else flagOf (o sh.closed)
   if closed then
     let ignored ← (o sh.ignoredProperties).flatMapM fun l => do
       (← listOf X l).mapM iriOf
     if byTypes then
-      comps := comps.push (lc <| .closedByTypes (propertiesByClass X) (rdf.type :: ignored))
+      comps := comps.push (lc <| .closedByTypes (propertiesByClass X) (rdf.type :: ignored),
+        triples sh.closed ++ triples sh.ignoredProperties)
     else
-      comps := comps.push (lc <| .closed (propertiesOf X n ++ ignored))
-  for v in o sh.minListLength do comps := comps.push (lc <| .minListLength (← natOf v))
-  for v in o sh.maxListLength do comps := comps.push (lc <| .maxListLength (← natOf v))
+      comps := comps.push (lc <| .closed (propertiesOf X n ++ ignored),
+        triples sh.closed ++ triples sh.ignoredProperties)
+  for v in o sh.minListLength do comps := comps.push (lc <| .minListLength (← natOf v), [(sh.minListLength, v)])
+  for v in o sh.maxListLength do comps := comps.push (lc <| .maxListLength (← natOf v), [(sh.maxListLength, v)])
   for v in o sh.uniqueMembers do
-    comps := comps.push (lc <| .uniqueMembers (← flagOf [v]))
+    comps := comps.push (lc <| .uniqueMembers (← flagOf [v]), [(sh.uniqueMembers, v)])
   for v in o sh.uniqueValuesFor do
     let props ← (← unionOf X v).mapM iriOf
-    comps := comps.push (lc <| .uniqueValuesFor props targets)
-  for v in o sh.hasValue do comps := comps.push (lc <| .hasValue v)
-  for l in o sh.in do comps := comps.push (lc <| .test (.in_ (← listOf X l)))
+    comps := comps.push (lc <| .uniqueValuesFor props targets, [(sh.uniqueValuesFor, v)])
+  for v in o sh.hasValue do comps := comps.push (lc <| .hasValue v, [(sh.hasValue, v)])
+  for l in o sh.in do comps := comps.push (lc <| .test (.in_ (← listOf X l)), [(sh.in, l)])
   let severity := (o sh.severity).head?.getD (.iri sh.Violation)
-  return ⟨n, path, targets, comps.toList, deactivated, severity, o sh.message⟩
+  let messages := o sh.message
+  -- @tg: implements:: [[openspec:shacl12-core#Settings per constraint]]
+  -- @tg: implements:: [[openspec:shacl12-core#Refused settings]]
+  let settings ← comps.toList.mapM fun (_, sources) => do
+    let of (q : IRI) := uniqF (sources.flatMap fun (p, v) => reifiedValues X n p v (.iri q))
+    let severities := of sh.severity
+    if 1 < severities.length then throw s!"{n.toNTriples} has a constraint with several values of \
+      {(Term.iri sh.severity).toNTriples}, so reading it would pick one"
+    let own := of sh.message
+    return ({ severity := severities.head?.getD severity,
+              messages := if own.isEmpty then messages else own } : Setting)
+  return ⟨n, path, targets, comps.toList.map (·.1), deactivated, severity, messages, settings⟩
 
 
 /-- A component whose references are tree shapes. -/
@@ -306,7 +326,7 @@ def RComp.toComponent : RComp Shape → Component
   if stack.contains n then throw s!"recursive shape: {n.toNTriples} refers to itself"
   let raw ← readRaw X n
   let comps ← raw.comps.mapM fun c => RComp.toComponent <$> c.mapM (readShape (n :: stack))
-  return .mk n raw.path raw.targets comps raw.deactivated raw.severity raw.messages
+  return .mk n raw.path raw.targets comps raw.deactivated raw.severity raw.messages raw.settings
 
 end
 
@@ -347,7 +367,8 @@ ill-formed shape is an error, as for `readShapes`. -/
       raws := raws.push raw
     else break
   let σ : Schema := ⟨raws.map fun raw => ⟨raw.id, raw.path, raw.targets,
-    raw.comps.map (RComp.map (index.getD · 0)), raw.deactivated, raw.severity, raw.messages⟩⟩
+    raw.comps.map (RComp.map (index.getD · 0)), raw.deactivated, raw.severity, raw.messages,
+    raw.settings⟩⟩
   checkSeverities σ
   return σ
 
