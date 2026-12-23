@@ -36,40 +36,7 @@ theorem oneB_iff (pB nB : Term → Nat → Bool) : ∀ (js : List Nat) (v : Term
 theorem compResultsR_nil (k : Ctx) (pB nB : Term → Nat → Bool) : ∀ (c : RComponent) (x : Term),
     compResultsR X k pB nB c x = [] ↔
       CompHoldsR G (fun v j => pB v j = true) (fun v j => nB v j = true) k.path c x
-  | .test t, x => by
-    rw [compResultsR, CompHoldsR]; exact filter_vals X fun v => by simp
-  | .class_ c, x => by
-    rw [compResultsR, CompHoldsR]; exact filter_vals X fun v => by simp [instB_iff]
-  | .minCount n, x => by
-    rw [compResultsR, CompHoldsR, if_nil, Nat.not_lt,
-      count_ge (vals_nodup X _ _) (fun y => mem_vals X)]
-  | .maxCount n, x => by
-    rw [compResultsR, CompHoldsR, if_nil, Nat.not_lt,
-      count_le (vals_nodup X _ _) (fun y => mem_vals X)]
-  | .uniqueLang, x => by
-    rw [compResultsR, CompHoldsR, List.map_eq_nil_iff, dupLangs_nil]
-    exact ⟨fun h y z hy hz => h y ((mem_vals X).2 hy) z ((mem_vals X).2 hz),
-      fun h y hy z hz => h y z ((mem_vals X).1 hy) ((mem_vals X).1 hz)⟩
-  | .equals p, x => by
-    simp only [compResultsR, CompHoldsR, List.map_eq_nil_iff, List.append_eq_nil_iff,
-      List.filter_eq_nil_iff, Bool.not_eq_true, Bool.not_eq_false', List.contains_iff_mem, mem_pred]
-    constructor
-    · rintro ⟨h1, h2⟩ v
-      exact ⟨fun hv => h1 v ((mem_vals X).2 hv), fun hv => (mem_vals X).1 (h2 v hv)⟩
-    · intro h
-      exact ⟨fun v hv => (h v).1 ((mem_vals X).1 hv), fun v hv => (mem_vals X).2 ((h v).2 hv)⟩
-  | .disjoint p, x => by
-    rw [compResultsR, CompHoldsR]; exact filter_vals X fun v => by simp
-  | .lessThan p, x => by
-    simp only [compResultsR, CompHoldsR, List.map_eq_nil_iff, List.flatMap_eq_nil_iff,
-      List.filter_eq_nil_iff, Bool.not_eq_true, Bool.not_eq_false', mem_pred]
-    exact ⟨fun h v w hv hw => h v ((mem_vals X).2 hv) w hw,
-      fun h v hv w hw => h v w ((mem_vals X).1 hv) hw⟩
-  | .lessThanOrEquals p, x => by
-    simp only [compResultsR, CompHoldsR, List.map_eq_nil_iff, List.flatMap_eq_nil_iff,
-      List.filter_eq_nil_iff, Bool.not_eq_true, Bool.not_eq_false', mem_pred]
-    exact ⟨fun h v w hv hw => h v ((mem_vals X).2 hv) w hw,
-      fun h v hv w hw => h v w ((mem_vals X).1 hv) hw⟩
+  | .loc c, x => by rw [compResultsR, CompHoldsR]; exact localResults_nil X k c x
   | .not j, x => by
     rw [compResultsR, CompHoldsR]; exact filter_vals X fun v => by simp
   | .and js, x => by
@@ -91,37 +58,13 @@ theorem compResultsR_nil (k : Ctx) (pB nB : Term → Nat → Bool) : ∀ (c : RC
     rw [compResultsR, CompHoldsR, if_nil, Nat.not_lt]
     refine count_le ((vals_nodup X _ _).sublist List.filter_sublist) (fun y => ?_) n
     simp [List.mem_filter, mem_vals X, List.all_eq_true]
-  | .closed allowed, x => by
-    have hc : ∀ v, ((X.bySubj.get.getD v []).filter fun t => !allowedB allowed t.p) =
-        G.toList.filter fun t => t.s == v && !allowedB allowed t.p := fun v => by
-      rw [X.bySubj_eq, List.filter_filter]
-      congr 1; funext t; exact Bool.and_comm _ _
-    simp only [compResultsR, hc, CompHoldsR, List.flatMap_eq_nil_iff, List.map_eq_nil_iff,
-      List.filter_eq_nil_iff, Graph.mem_toList, Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true',
-      not_and, Bool.not_eq_false]
-    constructor
-    · intro h v hv p o ht
-      have := h v ((mem_vals X).2 hv) ⟨v, p, o⟩ ht rfl
-      exact allowedB_iff.1 (by simpa using this)
-    · intro h v hv t ht hs
-      obtain ⟨s', p, o⟩ := t
-      simp only at hs; subst hs
-      have := allowedB_iff.2 (h _ ((mem_vals X).1 hv) p o ht)
-      simpa using this
-  | .hasValue t, x => by
-    rw [compResultsR, CompHoldsR]
-    by_cases h : (vals X k.path x).contains t = true
-    · simp only [h, ↓reduceIte]
-      exact iff_of_true trivial ((mem_vals X).1 (List.contains_iff_mem.1 h))
-    · have h' : (vals X k.path x).contains t = false := by simpa using h
-      simp only [h', Bool.false_eq_true, ↓reduceIte]
-      exact iff_of_false (by simp) fun hv => h (List.contains_iff_mem.2 ((mem_vals X).2 hv))
 
 /-- A component's results name the shape, the component and the focus node. -/
 theorem compResultsR_own {k : Ctx} {pB nB : Term → Nat → Bool} {c : RComponent} {x : Term}
     {r : Result} (h : r ∈ compResultsR X k pB nB c x) :
     r.source = k.id ∧ r.component = c.iri ∧ r.focus = x := by
   cases c <;> simp only [compResultsR] at h
+  case loc c => exact localResults_own X h
   all_goals first
     | (obtain ⟨_, _, rfl⟩ := List.mem_map.1 h; exact ⟨rfl, rfl, rfl⟩)
     | (obtain ⟨_, _, h⟩ := List.mem_flatMap.1 h
@@ -242,10 +185,10 @@ section Local
 
 variable (G : Graph) (σ : Schema) (U : List (Term × Nat))
 
-/-- `U` holds every pair the violation of a pair of `U` reads: each value node of the pair's
-focus node with each shape a component refers to. -/
+/-- `U` holds every pair the violation of a pair of `U` reads: each shape a component refers
+to, at each node the component reads it at. -/
 def Closed : Prop :=
-  ∀ x i, (x, i) ∈ U → ∀ c ∈ (σ.get i).comps, ∀ v, VN G (σ.get i).path x v →
+  ∀ x i, (x, i) ∈ U → ∀ c ∈ (σ.get i).comps, ∀ v, ReadsAt G (σ.get i).path c x v →
     ∀ j p, (j, p) ∈ c.refs → (v, j) ∈ U
 
 /-- The operator restricted to `U`. -/
@@ -459,10 +402,22 @@ theorem lt_bound {i j : Nat} {p : Polarity} {c : RComponent} (hc : c ∈ (σ.get
   have := key (σ.refs.map (·.2.1)) (List.mem_map.2 ⟨(i, j, p), hr, rfl⟩)
   unfold Schema.bound; omega
 
+theorem mem_readNodes {path : Option Path} {c : RComponent} {x v : Term} :
+    v ∈ readNodes X path c x ↔ ReadsAt G path c x v := by
+  simp only [readNodes, ReadsAt, mem_vals]
+
+/-- A component reads shapes at its focus node or at terms of the data graph. -/
+theorem ReadsAt.ends {path : Option Path} {c : RComponent} {x v : Term}
+    (h : ReadsAt G path c x v) : x = v ∨ v ∈ graphTerms G := by
+  simp only [ReadsAt] at h
+  cases path with
+  | none => exact .inl (Eq.symm h)
+  | some p => exact h.ends.imp id And.right
+
 theorem mem_depsX {x v : Term} {i j : Nat} :
     (v, j) ∈ depsX X σ (x, i) ↔
-      ∃ c ∈ (σ.get i).comps, VN G (σ.get i).path x v ∧ ∃ p, (j, p) ∈ c.refs := by
-  simp only [depsX, List.mem_flatMap, List.mem_map, Prod.mk.injEq, mem_vals]
+      ∃ c ∈ (σ.get i).comps, ReadsAt G (σ.get i).path c x v ∧ ∃ p, (j, p) ∈ c.refs := by
+  simp only [depsX, List.mem_flatMap, List.mem_map, Prod.mk.injEq, mem_readNodes]
   constructor
   · rintro ⟨c, hc, w, hw, k, ⟨⟨k', p⟩, hk, rfl⟩, rfl, rfl⟩
     exact ⟨c, hc, hw, p, hk⟩
@@ -502,13 +457,9 @@ theorem domPairs_closed (seeds : List (Term × Nat)) :
   obtain ⟨c, hc, hv, p, hp⟩ := (mem_depsX X σ).1 hb
   obtain ⟨hx, -⟩ := (mem_domPairs X σ).1 ha
   refine (mem_domPairs X σ).2 ⟨?_, lt_bound σ hc hp⟩
-  cases hpath : (σ.get i).path with
-  | none => rw [hpath] at hv; subst hv; exact hx
-  | some q =>
-    rw [hpath] at hv
-    rcases hv.ends with rfl | ⟨-, hv⟩
-    · exact hx
-    · exact .inr (mem_domainX_of_graph X σ hv)
+  rcases hv.ends with rfl | hv
+  · exact hx
+  · exact .inr (mem_domainX_of_graph X σ hv)
 
 /-- The pairs the computation covers hold the seeds and are closed. -/
 theorem universeX_spec {seeds : List (Term × Nat)} (hs : ∀ p ∈ seeds, p.2 < σ.bound) :
@@ -630,7 +581,7 @@ theorem resultsR_sound (X : GIdx G) (σ : Schema) {U : List (Term × Nat)} (hU :
         obtain ⟨w, hw, hr⟩ := List.mem_flatMap.1 hr
         rw [List.mem_filter, Bool.and_eq_true] at hw
         have hwl : (w, l) ∈ U :=
-          hU v j hv _ hcc w ((mem_vals X).1 hw.1) l .pos (by simp [RComp.refs])
+          hU v j hv _ hcc w (by simpa [ReadsAt] using (mem_vals X).1 hw.1) l .pos (by simp [RComp.refs])
         exact resultsR_sound X σ hU hc hp n _ w l hwl hw.2.1 hr
       | _ => exact own _ hcc hr
 

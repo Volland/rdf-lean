@@ -25,15 +25,7 @@ namespace LeanRDF.Shacl
 /-- A constraint component whose shape references are of type `ρ`: indices into a schema
 (`RComponent`), or the shape nodes of a shapes graph while it is read. -/
 inductive RComp (ρ : Type) where
-  | test (t : TermTest)
-  | class_ (c : Term)
-  | minCount (n : Nat)
-  | maxCount (n : Nat)
-  | uniqueLang
-  | equals (p : IRI)
-  | disjoint (p : IRI)
-  | lessThan (p : IRI)
-  | lessThanOrEquals (p : IRI)
+  | loc (c : LocalComp)
   | not (s : ρ)
   | and (ss : List ρ)
   | or (ss : List ρ)
@@ -42,8 +34,6 @@ inductive RComp (ρ : Type) where
   | property (s : ρ)
   | qualifiedMin (s : ρ) (n : Nat) (siblings : List ρ)
   | qualifiedMax (s : ρ) (n : Nat) (siblings : List ρ)
-  | closed (allowed : List IRI)
-  | hasValue (t : Term)
   deriving Inhabited
 
 -- @tg: implements:: [[openspec:shacl-core#Shape schemas]]
@@ -77,15 +67,7 @@ variable {ρ σ : Type}
 
 /-- Replace each reference. -/
 def map (f : ρ → σ) : RComp ρ → RComp σ
-  | .test t => .test t
-  | .class_ c => .class_ c
-  | .minCount n => .minCount n
-  | .maxCount n => .maxCount n
-  | .uniqueLang => .uniqueLang
-  | .equals p => .equals p
-  | .disjoint p => .disjoint p
-  | .lessThan p => .lessThan p
-  | .lessThanOrEquals p => .lessThanOrEquals p
+  | .loc c => .loc c
   | .not s => .not (f s)
   | .and ss => .and (ss.map f)
   | .or ss => .or (ss.map f)
@@ -94,20 +76,10 @@ def map (f : ρ → σ) : RComp ρ → RComp σ
   | .property s => .property (f s)
   | .qualifiedMin s n sibs => .qualifiedMin (f s) n (sibs.map f)
   | .qualifiedMax s n sibs => .qualifiedMax (f s) n (sibs.map f)
-  | .closed a => .closed a
-  | .hasValue t => .hasValue t
 
 /-- Replace each reference, in a monad. -/
 def mapM {m : Type → Type} [Monad m] (f : ρ → m σ) : RComp ρ → m (RComp σ)
-  | .test t => pure (.test t)
-  | .class_ c => pure (.class_ c)
-  | .minCount n => pure (.minCount n)
-  | .maxCount n => pure (.maxCount n)
-  | .uniqueLang => pure .uniqueLang
-  | .equals p => pure (.equals p)
-  | .disjoint p => pure (.disjoint p)
-  | .lessThan p => pure (.lessThan p)
-  | .lessThanOrEquals p => pure (.lessThanOrEquals p)
+  | .loc c => pure (.loc c)
   | .not s => return .not (← f s)
   | .and ss => return .and (← ss.mapM f)
   | .or ss => return .or (← ss.mapM f)
@@ -116,8 +88,6 @@ def mapM {m : Type → Type} [Monad m] (f : ρ → m σ) : RComp ρ → m (RComp
   | .property s => return .property (← f s)
   | .qualifiedMin s n sibs => return .qualifiedMin (← f s) n (← sibs.mapM f)
   | .qualifiedMax s n sibs => return .qualifiedMax (← f s) n (← sibs.mapM f)
-  | .closed a => pure (.closed a)
-  | .hasValue t => pure (.hasValue t)
 
 /-- The references of a component, each once per occurrence. -/
 def targets : RComp ρ → List ρ
@@ -128,15 +98,7 @@ def targets : RComp ρ → List ρ
 
 /-- The `sh:sourceConstraintComponent` of a component. -/
 def iri : RComp ρ → IRI
-  | .test t => t.iri
-  | .class_ _ => cc "Class"
-  | .minCount _ => cc "MinCount"
-  | .maxCount _ => cc "MaxCount"
-  | .uniqueLang => cc "UniqueLang"
-  | .equals _ => cc "Equals"
-  | .disjoint _ => cc "Disjoint"
-  | .lessThan _ => cc "LessThan"
-  | .lessThanOrEquals _ => cc "LessThanOrEquals"
+  | .loc c => c.iri
   | .not _ => cc "Not"
   | .and _ => cc "And"
   | .or _ => cc "Or"
@@ -145,8 +107,6 @@ def iri : RComp ρ → IRI
   | .property _ => cc "Property"
   | .qualifiedMin .. => cc "QualifiedMinCount"
   | .qualifiedMax .. => cc "QualifiedMaxCount"
-  | .closed _ => cc "Closed"
-  | .hasValue _ => cc "HasValue"
 
 end RComp
 
@@ -197,15 +157,7 @@ def flatComps (acc : FlatAcc) : List Component → FlatAcc × List RComponent
     let r' := flatComps r.1 cs
     (r'.1, r.2 :: r'.2)
 def flatComp (acc : FlatAcc) : Component → FlatAcc × RComponent
-  | .test t => (acc, .test t)
-  | .class_ c => (acc, .class_ c)
-  | .minCount n => (acc, .minCount n)
-  | .maxCount n => (acc, .maxCount n)
-  | .uniqueLang => (acc, .uniqueLang)
-  | .equals p => (acc, .equals p)
-  | .disjoint p => (acc, .disjoint p)
-  | .lessThan p => (acc, .lessThan p)
-  | .lessThanOrEquals p => (acc, .lessThanOrEquals p)
+  | .loc c => (acc, .loc c)
   | .not s => let r := flatShape false acc s; (r.1, .not r.2)
   | .and ss => let r := flatList acc ss; (r.1, .and r.2)
   | .or ss => let r := flatList acc ss; (r.1, .or r.2)
@@ -220,8 +172,6 @@ def flatComp (acc : FlatAcc) : Component → FlatAcc × RComponent
     let r := flatShape false acc s
     let r' := flatList r.1 sibs
     (r'.1, .qualifiedMax r.2 n r'.2)
-  | .closed a => (acc, .closed a)
-  | .hasValue t => (acc, .hasValue t)
 def flatList (acc : FlatAcc) : List Shape → FlatAcc × List Nat
   | [] => (acc, [])
   | s :: ss =>
@@ -263,15 +213,7 @@ def CompsRep (σ : Schema) : List RComponent → List Component → Prop
   | rc :: rcs, c :: cs => CompRep σ rc c ∧ CompsRep σ rcs cs
   | _, _ => False
 def CompRep (σ : Schema) : RComponent → Component → Prop
-  | .test t, .test t' => t = t'
-  | .class_ c, .class_ c' => c = c'
-  | .minCount n, .minCount n' => n = n'
-  | .maxCount n, .maxCount n' => n = n'
-  | .uniqueLang, .uniqueLang => True
-  | .equals p, .equals p' => p = p'
-  | .disjoint p, .disjoint p' => p = p'
-  | .lessThan p, .lessThan p' => p = p'
-  | .lessThanOrEquals p, .lessThanOrEquals p' => p = p'
+  | .loc c, .loc c' => c = c'
   | .not j, .not s => Rep σ j s
   | .and js, .and ss => ListRep σ js ss
   | .or js, .or ss => ListRep σ js ss
@@ -280,8 +222,6 @@ def CompRep (σ : Schema) : RComponent → Component → Prop
   | .property j, .property s => Rep σ j s
   | .qualifiedMin j n js, .qualifiedMin s n' ss => Rep σ j s ∧ n = n' ∧ ListRep σ js ss
   | .qualifiedMax j n js, .qualifiedMax s n' ss => Rep σ j s ∧ n = n' ∧ ListRep σ js ss
-  | .closed a, .closed a' => a = a'
-  | .hasValue t, .hasValue t' => t = t'
   | _, _ => False
 def ListRep (σ : Schema) : List Nat → List Shape → Prop
   | [], [] => True

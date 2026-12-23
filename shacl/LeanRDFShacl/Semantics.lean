@@ -28,6 +28,22 @@ the data graph. -/
 def InstanceOf (v c : Term) : Prop :=
   ∃ t, ⟨v, .iri rdf.type, t⟩ ∈ G ∧ ValueNode G (.zeroOrMore (.pred rdfs.subClassOf)) t c
 
+-- @tg: implements:: [[openspec:shacl-core#SHACL Core semantics]] {note: "components without references"}
+/-- A component that refers to no shape holds at a focus node (§4), given the shape's path. -/
+def LocalHolds (path : Option Path) : LocalComp → Term → Prop
+  | .test t, x => ∀ v, VN G path x v → t.ok v = true
+  | .class_ c, x => ∀ v, VN G path x v → InstanceOf G v c
+  | .minCount n, x => ∃ l : List Term, l.Nodup ∧ (∀ y ∈ l, VN G path x y) ∧ n ≤ l.length
+  | .maxCount n, x => ∀ l : List Term, l.Nodup → (∀ y ∈ l, VN G path x y) → l.length ≤ n
+  | .uniqueLang, x => ∀ y z, VN G path x y → VN G path x z → y ≠ z →
+      langOf y = none ∨ langOf y ≠ langOf z
+  | .equals p, x => ∀ v, VN G path x v ↔ ⟨x, .iri p, v⟩ ∈ G
+  | .disjoint p, x => ∀ v, VN G path x v → ⟨x, .iri p, v⟩ ∉ G
+  | .lessThan p, x => ∀ v w, VN G path x v → ⟨x, .iri p, w⟩ ∈ G → lessB false v w = true
+  | .lessThanOrEquals p, x => ∀ v w, VN G path x v → ⟨x, .iri p, w⟩ ∈ G → lessB true v w = true
+  | .closed allowed, x => ∀ v, VN G path x v → ∀ p o, ⟨v, p, o⟩ ∈ G → ∃ q ∈ allowed, p = .iri q
+  | .hasValue t, x => VN G path x t
+
 -- @tg: implements:: [[openspec:shacl-core#SHACL Core semantics]]
 mutual
 /-- A focus node conforms to a shape (§3.4): the shape is deactivated, or every component holds. -/
@@ -39,16 +55,7 @@ def CompsHold (path : Option Path) : List Component → Term → Prop
   | c :: cs, x => CompHolds path c x ∧ CompsHold path cs x
 /-- A component holds at a focus node (§4), given the shape's path. -/
 def CompHolds (path : Option Path) : Component → Term → Prop
-  | .test t, x => ∀ v, VN G path x v → t.ok v = true
-  | .class_ c, x => ∀ v, VN G path x v → InstanceOf G v c
-  | .minCount n, x => ∃ l : List Term, l.Nodup ∧ (∀ y ∈ l, VN G path x y) ∧ n ≤ l.length
-  | .maxCount n, x => ∀ l : List Term, l.Nodup → (∀ y ∈ l, VN G path x y) → l.length ≤ n
-  | .uniqueLang, x => ∀ y z, VN G path x y → VN G path x z → y ≠ z →
-      langOf y = none ∨ langOf y ≠ langOf z
-  | .equals p, x => ∀ v, VN G path x v ↔ ⟨x, .iri p, v⟩ ∈ G
-  | .disjoint p, x => ∀ v, VN G path x v → ⟨x, .iri p, v⟩ ∉ G
-  | .lessThan p, x => ∀ v w, VN G path x v → ⟨x, .iri p, w⟩ ∈ G → lessB false v w = true
-  | .lessThanOrEquals p, x => ∀ v w, VN G path x v → ⟨x, .iri p, w⟩ ∈ G → lessB true v w = true
+  | .loc c, x => LocalHolds G path c x
   | .not s, x => ∀ v, VN G path x v → ¬ Conforms s v
   | .and ss, x => ∀ v, VN G path x v → AllConform ss v
   | .or ss, x => ∀ v, VN G path x v → SomeConforms ss v
@@ -59,8 +66,6 @@ def CompHolds (path : Option Path) : Component → Term → Prop
       (∀ y ∈ l, VN G path x y ∧ Conforms s y ∧ NoneConform sibs y) ∧ n ≤ l.length
   | .qualifiedMax s n sibs, x => ∀ l : List Term, l.Nodup →
       (∀ y ∈ l, VN G path x y ∧ Conforms s y ∧ NoneConform sibs y) → l.length ≤ n
-  | .closed allowed, x => ∀ v, VN G path x v → ∀ p o, ⟨v, p, o⟩ ∈ G → ∃ q ∈ allowed, p = .iri q
-  | .hasValue t, x => VN G path x t
 /-- The node conforms to every shape (`sh:and`). -/
 def AllConform : List Shape → Term → Prop
   | [], _ => True

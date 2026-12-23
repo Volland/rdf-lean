@@ -39,32 +39,7 @@ from `pB` at positive occurrences and `nB` at negative ones. For `sh:property` i
 result per non-conforming value node; the report replaces them by the property shape's own
 results. -/
 def compResultsR (k : Ctx) (pB nB : Term → Nat → Bool) : RComponent → Term → List Result
-  | .test t, x => ((vals X k.path x).filter fun v => !t.ok v).map fun v => k.mk' x (some v) t.iri
-  | .class_ c, x =>
-    ((vals X k.path x).filter fun v => !instB X v c).map fun v =>
-      k.mk' x (some v) (.class_ c : RComponent).iri
-  | .minCount n, x =>
-    if (vals X k.path x).length < n then [k.mk' x none (.minCount n : RComponent).iri] else []
-  | .maxCount n, x =>
-    if n < (vals X k.path x).length then [k.mk' x none (.maxCount n : RComponent).iri] else []
-  | .uniqueLang, x =>
-    (dupLangs (vals X k.path x)).map fun _ => k.mk' x none (RComp.uniqueLang : RComponent).iri
-  | .equals p, x =>
-    let vs := vals X k.path x
-    let os := valueNodesX X (.pred p) x
-    ((vs.filter fun v => !os.contains v) ++ (os.filter fun o => !vs.contains o)).map fun v =>
-      k.mk' x (some v) (.equals p : RComponent).iri
-  | .disjoint p, x =>
-    ((vals X k.path x).filter fun v => decide (⟨x, .iri p, v⟩ ∈ G)).map fun v =>
-      k.mk' x (some v) (.disjoint p : RComponent).iri
-  | .lessThan p, x =>
-    ((vals X k.path x).flatMap fun v =>
-      ((valueNodesX X (.pred p) x).filter fun w => !lessB false v w).map fun _ => v).map fun v =>
-      k.mk' x (some v) (.lessThan p : RComponent).iri
-  | .lessThanOrEquals p, x =>
-    ((vals X k.path x).flatMap fun v =>
-      ((valueNodesX X (.pred p) x).filter fun w => !lessB true v w).map fun _ => v).map fun v =>
-      k.mk' x (some v) (.lessThanOrEquals p : RComponent).iri
+  | .loc c, x => localResults X k c x
   | .not j, x =>
     ((vals X k.path x).filter fun v => nB v j).map fun v => k.mk' x (some v) (.not j : RComponent).iri
   | .and js, x =>
@@ -87,12 +62,6 @@ def compResultsR (k : Ctx) (pB nB : Term → Nat → Bool) : RComponent → Term
   | .qualifiedMax j n sibs, x =>
     if n < ((vals X k.path x).filter fun v => nB v j && sibs.all (fun l => !pB v l)).length
     then [k.mk' x none (.qualifiedMax j n sibs : RComponent).iri] else []
-  | .closed allowed, x =>
-    (vals X k.path x).flatMap fun v =>
-      ((X.bySubj.get.getD v []).filter fun t => !allowedB allowed t.p).map fun t =>
-        { k.mk' x (some t.o) (.closed allowed : RComponent).iri with path := predPath t.p }
-  | .hasValue t, x =>
-    if (vals X k.path x).contains t then [] else [k.mk' x none (.hasValue t : RComponent).iri]
 
 /-- What a schema shape contributes to its results. -/
 def RShape.ctx (r : RShape) : Ctx := ⟨r.id, r.path, r.severity, r.messages⟩
@@ -175,11 +144,15 @@ def domainX : List Term := X.terms.get ++ σ.nodeTargets
 /-- The pairs the computation may cover: the domain crossed with the indices. -/
 def pairsX : List (Term × Nat) := (domainX X σ).flatMap fun x => (List.range σ.bound).map (x, ·)
 
-/-- The pairs the typing of `(x, i)` reads: each value node of `x` under shape `i` with each
-shape a component of `i` refers to. -/
+/-- The nodes a component reads a referenced shape at, computed (`ReadsAt`). -/
+def readNodes (path : Option Path) : RComponent → Term → List Term
+  | _, x => vals X path x
+
+/-- The pairs the typing of `(x, i)` reads: each shape a component of `i` refers to, at each
+node the component reads it at. -/
 def depsX (p : Term × Nat) : List (Term × Nat) :=
   let r := σ.get p.2
-  r.comps.flatMap fun c => (vals X r.path p.1).flatMap fun v => (c.refs.map (·.1)).map (v, ·)
+  r.comps.flatMap fun c => (readNodes X r.path c p.1).flatMap fun v => (c.refs.map (·.1)).map (v, ·)
 
 /-- The pairs reached from `seeds` through `depsX`: the pairs the computation covers. -/
 def universeX (seeds : List (Term × Nat)) : List (Term × Nat) :=

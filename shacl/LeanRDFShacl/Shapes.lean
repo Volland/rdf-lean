@@ -67,17 +67,10 @@ inductive Target
   | objectsOf (p : IRI)
   deriving Repr, Inhabited
 
-mutual
-/-- A shape: its node (the `sh:sourceShape` of its results), path, targets, components,
-`sh:deactivated`, severity and messages. -/
-inductive Shape where
-  | mk (id : Term) (path : Option Path) (targets : List Target) (comps : List Component)
-      (deactivated : Bool) (severity : Term) (messages : List Term)
-/-- A SHACL Core constraint component with its parameters (§4). `qualifiedMin` and
-`qualifiedMax` carry the sibling shapes when `sh:qualifiedValueShapesDisjoint` is true; `closed`
-carries the allowed properties (the predicate paths of the property shapes and
+/-- The constraint components that refer to no other shape, with their parameters (§4).
+`closed` carries the allowed properties (the predicate paths of the property shapes and
 `sh:ignoredProperties`). -/
-inductive Component where
+inductive LocalComp where
   | test (t : TermTest)
   | class_ (c : Term)
   | minCount (n : Nat)
@@ -87,6 +80,21 @@ inductive Component where
   | disjoint (p : IRI)
   | lessThan (p : IRI)
   | lessThanOrEquals (p : IRI)
+  | closed (allowed : List IRI)
+  | hasValue (t : Term)
+  deriving Repr, Inhabited
+
+mutual
+/-- A shape: its node (the `sh:sourceShape` of its results), path, targets, components,
+`sh:deactivated`, severity and messages. -/
+inductive Shape where
+  | mk (id : Term) (path : Option Path) (targets : List Target) (comps : List Component)
+      (deactivated : Bool) (severity : Term) (messages : List Term)
+/-- A SHACL Core constraint component with its parameters (§4): one that refers to no shape
+(`loc`), or one that does. `qualifiedMin` and `qualifiedMax` carry the sibling shapes when
+`sh:qualifiedValueShapesDisjoint` is true. -/
+inductive Component where
+  | loc (c : LocalComp)
   | not (s : Shape)
   | and (ss : List Shape)
   | or (ss : List Shape)
@@ -95,8 +103,6 @@ inductive Component where
   | property (s : Shape)
   | qualifiedMin (s : Shape) (n : Nat) (siblings : List Shape)
   | qualifiedMax (s : Shape) (n : Nat) (siblings : List Shape)
-  | closed (allowed : List IRI)
-  | hasValue (t : Term)
 end
 
 instance : Inhabited Shape := ⟨.mk (.iri default) none [] [] false (.iri sh.Violation) []⟩
@@ -193,8 +199,8 @@ def TermTest.iri : TermTest → IRI
   | .languageIn _ => cc "LanguageIn"
   | .in_ _ => cc "In"
 
-/-- The `sh:sourceConstraintComponent` of a component. -/
-def Component.iri : Component → IRI
+/-- The `sh:sourceConstraintComponent` of a component that refers to no shape. -/
+def LocalComp.iri : LocalComp → IRI
   | .test t => t.iri
   | .class_ _ => cc "Class"
   | .minCount _ => cc "MinCount"
@@ -204,6 +210,12 @@ def Component.iri : Component → IRI
   | .disjoint _ => cc "Disjoint"
   | .lessThan _ => cc "LessThan"
   | .lessThanOrEquals _ => cc "LessThanOrEquals"
+  | .closed _ => cc "Closed"
+  | .hasValue _ => cc "HasValue"
+
+/-- The `sh:sourceConstraintComponent` of a component. -/
+def Component.iri : Component → IRI
+  | .loc c => c.iri
   | .not _ => cc "Not"
   | .and _ => cc "And"
   | .or _ => cc "Or"
@@ -211,8 +223,4 @@ def Component.iri : Component → IRI
   | .node _ => cc "Node"
   | .property _ => cc "Property"
   | .qualifiedMin .. => cc "QualifiedMinCount"
-  | .qualifiedMax .. => cc "QualifiedMaxCount"
-  | .closed _ => cc "Closed"
-  | .hasValue _ => cc "HasValue"
-
-end LeanRDF.Shacl
+  | .qualifiedMax .. => cc "QualifiedMaxCount"end LeanRDF.Shacl

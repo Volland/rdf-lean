@@ -70,6 +70,39 @@ def predPath : Term → Option Path
   | .iri q => some (.pred q)
   | _ => none
 
+/-- The results of a component that refers to no shape, at a focus node. -/
+def localResults (k : Ctx) : LocalComp → Term → List Result
+  | .test t, x => ((vals X k.path x).filter fun v => !t.ok v).map fun v => k.mk' x (some v) t.iri
+  | .class_ c, x =>
+    ((vals X k.path x).filter fun v => !instB X v c).map fun v => k.mk' x (some v) (LocalComp.class_ c).iri
+  | .minCount n, x =>
+    if (vals X k.path x).length < n then [k.mk' x none (LocalComp.minCount n).iri] else []
+  | .maxCount n, x =>
+    if n < (vals X k.path x).length then [k.mk' x none (LocalComp.maxCount n).iri] else []
+  | .uniqueLang, x => (dupLangs (vals X k.path x)).map fun _ => k.mk' x none LocalComp.uniqueLang.iri
+  | .equals p, x =>
+    let vs := vals X k.path x
+    let os := valueNodesX X (.pred p) x
+    ((vs.filter fun v => !os.contains v) ++ (os.filter fun o => !vs.contains o)).map fun v =>
+      k.mk' x (some v) (LocalComp.equals p).iri
+  | .disjoint p, x =>
+    ((vals X k.path x).filter fun v => decide (⟨x, .iri p, v⟩ ∈ G)).map fun v =>
+      k.mk' x (some v) (LocalComp.disjoint p).iri
+  | .lessThan p, x =>
+    ((vals X k.path x).flatMap fun v =>
+      ((valueNodesX X (.pred p) x).filter fun w => !lessB false v w).map fun _ => v).map fun v =>
+      k.mk' x (some v) (LocalComp.lessThan p).iri
+  | .lessThanOrEquals p, x =>
+    ((vals X k.path x).flatMap fun v =>
+      ((valueNodesX X (.pred p) x).filter fun w => !lessB true v w).map fun _ => v).map fun v =>
+      k.mk' x (some v) (LocalComp.lessThanOrEquals p).iri
+  | .closed allowed, x =>
+    (vals X k.path x).flatMap fun v =>
+      ((X.bySubj.get.getD v []).filter fun t => !allowedB allowed t.p).map fun t =>
+        { k.mk' x (some t.o) (LocalComp.closed allowed).iri with path := predPath t.p }
+  | .hasValue t, x =>
+    if (vals X k.path x).contains t then [] else [k.mk' x none (LocalComp.hasValue t).iri]
+
 mutual
 -- @tg: implements:: [[openspec:shacl-core#Proven validator]]
 /-- The results of validating a focus node against a shape. -/
@@ -80,30 +113,7 @@ def compsResults (k : Ctx) : List Component → Term → List Result
   | [], _ => []
   | c :: cs, x => compResults k c x ++ compsResults k cs x
 def compResults (k : Ctx) : Component → Term → List Result
-  | .test t, x => ((vals X k.path x).filter fun v => !t.ok v).map fun v => k.mk' x (some v) t.iri
-  | .class_ c, x =>
-    ((vals X k.path x).filter fun v => !instB X v c).map fun v => k.mk' x (some v) (.class_ c : Component).iri
-  | .minCount n, x =>
-    if (vals X k.path x).length < n then [k.mk' x none (.minCount n : Component).iri] else []
-  | .maxCount n, x =>
-    if n < (vals X k.path x).length then [k.mk' x none (.maxCount n : Component).iri] else []
-  | .uniqueLang, x => (dupLangs (vals X k.path x)).map fun _ => k.mk' x none Component.uniqueLang.iri
-  | .equals p, x =>
-    let vs := vals X k.path x
-    let os := valueNodesX X (.pred p) x
-    ((vs.filter fun v => !os.contains v) ++ (os.filter fun o => !vs.contains o)).map fun v =>
-      k.mk' x (some v) (.equals p : Component).iri
-  | .disjoint p, x =>
-    ((vals X k.path x).filter fun v => decide (⟨x, .iri p, v⟩ ∈ G)).map fun v =>
-      k.mk' x (some v) (.disjoint p : Component).iri
-  | .lessThan p, x =>
-    ((vals X k.path x).flatMap fun v =>
-      ((valueNodesX X (.pred p) x).filter fun w => !lessB false v w).map fun _ => v).map fun v =>
-      k.mk' x (some v) (.lessThan p : Component).iri
-  | .lessThanOrEquals p, x =>
-    ((vals X k.path x).flatMap fun v =>
-      ((valueNodesX X (.pred p) x).filter fun w => !lessB true v w).map fun _ => v).map fun v =>
-      k.mk' x (some v) (.lessThanOrEquals p : Component).iri
+  | .loc c, x => localResults X k c x
   | .not s, x =>
     ((vals X k.path x).filter fun v => (results s v).isEmpty).map fun v =>
       k.mk' x (some v) (.not s : Component).iri
@@ -123,12 +133,6 @@ def compResults (k : Ctx) : Component → Term → List Result
   | .qualifiedMax s n sibs, x =>
     if n < ((vals X k.path x).filter fun v => (results s v).isEmpty && noneOk sibs v).length
     then [k.mk' x none (.qualifiedMax s n sibs : Component).iri] else []
-  | .closed allowed, x =>
-    (vals X k.path x).flatMap fun v =>
-      ((X.bySubj.get.getD v []).filter fun t => !allowedB allowed t.p).map fun t =>
-        { k.mk' x (some t.o) (.closed allowed : Component).iri with path := predPath t.p }
-  | .hasValue t, x =>
-    if (vals X k.path x).contains t then [] else [k.mk' x none (.hasValue t : Component).iri]
 def allOk : List Shape → Term → Bool
   | [], _ => true
   | s :: ss, v => (results s v).isEmpty && allOk ss v

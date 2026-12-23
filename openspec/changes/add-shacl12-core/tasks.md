@@ -1,7 +1,7 @@
 ## 0. Refactors without a change of behaviour
 
-- [ ] 0.1 `reads`: the locality lemma, `depsX` and the universe stated over it; verified by `lake test` and unchanged theorem statements
-- [ ] 0.2 `LocalComp` in `Component` and `RComp`, with one semantics, computation and correctness lemma; verified by the same
+- [x] 0.1 `reads`: the locality lemma, `depsX` and the universe stated over it; verified by `lake test` and unchanged theorem statements
+- [x] 0.2 `LocalComp` in `Component` and `RComp`, with one semantics, computation and correctness lemma; verified by the same
 - [ ] 0.3 Constraints as records with severity and messages; verified by the W3C reports of the 1.0 suite
 
 ## 1. Term tests and unions

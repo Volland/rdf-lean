@@ -144,17 +144,18 @@ private def isA (n : Term) (c : IRI) : Bool := instB X n (.iri c)
         throw s!"{n.toNTriples} refers to the shape {s.toNTriples}, which the shapes graph says \
           nothing about"
     return s
+  let lc : LocalComp → RComp Term := .loc
   let mut comps : Array (RComp Term) := #[]
-  for c in o sh.class do comps := comps.push (.class_ (.iri (← iriOf c)))
-  for d in o sh.datatype do comps := comps.push (.test (.datatype (← iriOf d)))
-  for k in o sh.nodeKind do comps := comps.push (.test (.nodeKind (← nodeKindOf k)))
-  for v in o sh.minCount do comps := comps.push (.minCount (← natOf v))
-  for v in o sh.maxCount do comps := comps.push (.maxCount (← natOf v))
+  for c in o sh.class do comps := comps.push (lc <| .class_ (.iri (← iriOf c)))
+  for d in o sh.datatype do comps := comps.push (lc <| .test (.datatype (← iriOf d)))
+  for k in o sh.nodeKind do comps := comps.push (lc <| .test (.nodeKind (← nodeKindOf k)))
+  for v in o sh.minCount do comps := comps.push (lc <| .minCount (← natOf v))
+  for v in o sh.maxCount do comps := comps.push (lc <| .maxCount (← natOf v))
   for (p, b) in [(sh.minExclusive, Bound.minExclusive), (sh.minInclusive, .minInclusive),
       (sh.maxExclusive, .maxExclusive), (sh.maxInclusive, .maxInclusive)] do
-    for v in o p do comps := comps.push (.test (.range b v))
-  for v in o sh.minLength do comps := comps.push (.test (.minLength (← natOf v)))
-  for v in o sh.maxLength do comps := comps.push (.test (.maxLength (← natOf v)))
+    for v in o p do comps := comps.push (lc <| .test (.range b v))
+  for v in o sh.minLength do comps := comps.push (lc <| .test (.minLength (← natOf v)))
+  for v in o sh.maxLength do comps := comps.push (lc <| .test (.maxLength (← natOf v)))
   let flags := match o sh.flags with
     | .lit l :: _ => l.lexical
     | _ => ""
@@ -164,18 +165,18 @@ private def isA (n : Term) (c : IRI) : Bool := instB X n (.iri c)
       unless deactivated do
         if let .error e := Text.Regex.compile l.lexical flags then
           throw s!"{n.toNTriples} has the unusable pattern {v.toNTriples}: {e}"
-      comps := comps.push (.test (.pattern l.lexical flags))
+      comps := comps.push (lc <| .test (.pattern l.lexical flags))
     | _ => throw s!"sh:pattern of {n.toNTriples} is not a literal"
   for l in o sh.languageIn do
     let tags := (← listOf X l).filterMap fun
       | .lit lit => some lit.lexical
       | _ => none
-    comps := comps.push (.test (.languageIn tags))
-  if ← flagOf (o sh.uniqueLang) then comps := comps.push .uniqueLang
-  for p in o sh.equals do comps := comps.push (.equals (← iriOf p))
-  for p in o sh.disjoint do comps := comps.push (.disjoint (← iriOf p))
-  for p in o sh.lessThan do comps := comps.push (.lessThan (← iriOf p))
-  for p in o sh.lessThanOrEquals do comps := comps.push (.lessThanOrEquals (← iriOf p))
+    comps := comps.push (lc <| .test (.languageIn tags))
+  if ← flagOf (o sh.uniqueLang) then comps := comps.push (lc .uniqueLang)
+  for p in o sh.equals do comps := comps.push (lc <| .equals (← iriOf p))
+  for p in o sh.disjoint do comps := comps.push (lc <| .disjoint (← iriOf p))
+  for p in o sh.lessThan do comps := comps.push (lc <| .lessThan (← iriOf p))
+  for p in o sh.lessThanOrEquals do comps := comps.push (lc <| .lessThanOrEquals (← iriOf p))
   for s in o sh.not do comps := comps.push (.not (← sub s))
   for l in o sh.and do comps := comps.push (.and (← (← listOf X l).mapM sub))
   for l in o sh.or do comps := comps.push (.or (← (← listOf X l).mapM sub))
@@ -202,24 +203,16 @@ private def isA (n : Term) (c : IRI) : Bool := instB X n (.iri c)
       | _ => none
     let ignored ← (o sh.ignoredProperties).flatMapM fun l => do
       (← listOf X l).mapM iriOf
-    comps := comps.push (.closed (fromPaths ++ ignored))
-  for v in o sh.hasValue do comps := comps.push (.hasValue v)
-  for l in o sh.in do comps := comps.push (.test (.in_ (← listOf X l)))
+    comps := comps.push (lc <| .closed (fromPaths ++ ignored))
+  for v in o sh.hasValue do comps := comps.push (lc <| .hasValue v)
+  for l in o sh.in do comps := comps.push (lc <| .test (.in_ (← listOf X l)))
   let severity := (o sh.severity).head?.getD (.iri sh.Violation)
   return ⟨n, path, targets, comps.toList, deactivated, severity, o sh.message⟩
 
 
 /-- A component whose references are tree shapes. -/
 def RComp.toComponent : RComp Shape → Component
-  | .test t => .test t
-  | .class_ c => .class_ c
-  | .minCount n => .minCount n
-  | .maxCount n => .maxCount n
-  | .uniqueLang => .uniqueLang
-  | .equals p => .equals p
-  | .disjoint p => .disjoint p
-  | .lessThan p => .lessThan p
-  | .lessThanOrEquals p => .lessThanOrEquals p
+  | .loc c => .loc c
   | .not s => .not s
   | .and ss => .and ss
   | .or ss => .or ss
@@ -228,8 +221,6 @@ def RComp.toComponent : RComp Shape → Component
   | .property s => .property s
   | .qualifiedMin s n sibs => .qualifiedMin s n sibs
   | .qualifiedMax s n sibs => .qualifiedMax s n sibs
-  | .closed a => .closed a
-  | .hasValue t => .hasValue t
 
 -- @tg: implements:: [[openspec:shacl-core#Shapes]]
 /-- Read the shape at node `n`; `stack` holds the shapes being read, to reject recursion. -/

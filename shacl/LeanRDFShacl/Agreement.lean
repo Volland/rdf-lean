@@ -159,37 +159,7 @@ theorem compRep_good : ∀ (c : Component) (rc : RComponent), CompRep σ rc c �
     have a := listRep_good sibs _ h3
     simp only [CompHolds, CompHoldsR]
     exact ⟨by simp only [C1, C2, g2, agree_none a.1], by simp only [C1, C2, g1, agree_none a.2]⟩
-  | .test t, rc, h, path, x => by
-    cases rc <;> simp only [CompRep] at h
-    subst h; exact ⟨Iff.rfl, Iff.rfl⟩
-  | .class_ t, rc, h, path, x => by
-    cases rc <;> simp only [CompRep] at h
-    subst h; exact ⟨Iff.rfl, Iff.rfl⟩
-  | .minCount t, rc, h, path, x => by
-    cases rc <;> simp only [CompRep] at h
-    subst h; exact ⟨Iff.rfl, Iff.rfl⟩
-  | .maxCount t, rc, h, path, x => by
-    cases rc <;> simp only [CompRep] at h
-    subst h; exact ⟨Iff.rfl, Iff.rfl⟩
-  | .uniqueLang, rc, h, path, x => by
-    cases rc <;> simp only [CompRep] at h
-    exact ⟨Iff.rfl, Iff.rfl⟩
-  | .equals t, rc, h, path, x => by
-    cases rc <;> simp only [CompRep] at h
-    subst h; exact ⟨Iff.rfl, Iff.rfl⟩
-  | .disjoint t, rc, h, path, x => by
-    cases rc <;> simp only [CompRep] at h
-    subst h; exact ⟨Iff.rfl, Iff.rfl⟩
-  | .lessThan t, rc, h, path, x => by
-    cases rc <;> simp only [CompRep] at h
-    subst h; exact ⟨Iff.rfl, Iff.rfl⟩
-  | .lessThanOrEquals t, rc, h, path, x => by
-    cases rc <;> simp only [CompRep] at h
-    subst h; exact ⟨Iff.rfl, Iff.rfl⟩
-  | .closed t, rc, h, path, x => by
-    cases rc <;> simp only [CompRep] at h
-    subst h; exact ⟨Iff.rfl, Iff.rfl⟩
-  | .hasValue t, rc, h, path, x => by
+  | .loc c, rc, h, path, x => by
     cases rc <;> simp only [CompRep] at h
     subst h; exact ⟨Iff.rfl, Iff.rfl⟩
 theorem listRep_good : ∀ (ss : List Shape) (js : List Nat), ListRep σ js ss →
@@ -293,17 +263,7 @@ theorem compRep_mono (hσ : Sub σ σ') : ∀ (c : Component) (rc : RComponent),
   | .qualifiedMax s n ss, rc, h => by
     cases rc <;> simp only [CompRep] at h ⊢
     exact ⟨rep_mono hσ s _ h.1, h.2.1, listRep_mono hσ ss _ h.2.2⟩
-  | .test _, rc, h => by cases rc <;> simp only [CompRep] at h ⊢; exact h
-  | .class_ _, rc, h => by cases rc <;> simp only [CompRep] at h ⊢; exact h
-  | .minCount _, rc, h => by cases rc <;> simp only [CompRep] at h ⊢; exact h
-  | .maxCount _, rc, h => by cases rc <;> simp only [CompRep] at h ⊢; exact h
-  | .uniqueLang, rc, h => by cases rc <;> simp only [CompRep] at h ⊢
-  | .equals _, rc, h => by cases rc <;> simp only [CompRep] at h ⊢; exact h
-  | .disjoint _, rc, h => by cases rc <;> simp only [CompRep] at h ⊢; exact h
-  | .lessThan _, rc, h => by cases rc <;> simp only [CompRep] at h ⊢; exact h
-  | .lessThanOrEquals _, rc, h => by cases rc <;> simp only [CompRep] at h ⊢; exact h
-  | .closed _, rc, h => by cases rc <;> simp only [CompRep] at h ⊢; exact h
-  | .hasValue _, rc, h => by cases rc <;> simp only [CompRep] at h ⊢; exact h
+  | .loc _, rc, h => by cases rc <;> simp only [CompRep] at h ⊢; exact h
 theorem listRep_mono (hσ : Sub σ σ') : ∀ (ss : List Shape) (js : List Nat),
     ListRep σ js ss → ListRep σ' js ss
   | [], [], _ => trivial
@@ -432,17 +392,7 @@ theorem flatComp_spec : ∀ (c : Component) (acc : FlatAcc), FlatInv acc →
     exact SpecRest.map (Q := fun σ rc => CompRep σ rc (.qualifiedMax s n ss))
       (fun (bc : Nat × List Nat) => RComp.qualifiedMax bc.1 n bc.2)
       (fun _ _ hb => ⟨hb.1, rfl, hb.2⟩) (SpecRest.chain (fun b hs hb => rep_mono hs s b hb) h h')
-  | .test _, acc, hi => SpecRest.same hi rfl
-  | .class_ _, acc, hi => SpecRest.same hi rfl
-  | .minCount _, acc, hi => SpecRest.same hi rfl
-  | .maxCount _, acc, hi => SpecRest.same hi rfl
-  | .uniqueLang, acc, hi => SpecRest.same hi trivial
-  | .equals _, acc, hi => SpecRest.same hi rfl
-  | .disjoint _, acc, hi => SpecRest.same hi rfl
-  | .lessThan _, acc, hi => SpecRest.same hi rfl
-  | .lessThanOrEquals _, acc, hi => SpecRest.same hi rfl
-  | .closed _, acc, hi => SpecRest.same hi rfl
-  | .hasValue _, acc, hi => SpecRest.same hi rfl
+  | .loc _, acc, hi => SpecRest.same hi rfl
 theorem flatList_spec : ∀ (ss : List Shape) (acc : FlatAcc), FlatInv acc →
     SpecRest acc (fun σ js => ListRep σ js ss) (flatList acc ss)
   | [], acc, hi => by simp only [flatList]; exact SpecRest.same hi trivial

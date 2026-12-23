@@ -102,6 +102,86 @@ theorem allowedB_iff {allowed : List IRI} {p : Term} :
 theorem if_nil {c : Prop} [Decidable c] {r : Result} : (if c then [r] else []) = [] ↔ ¬ c := by
   by_cases h : c <;> simp [h]
 
+/-! ## Components that refer to no shape -/
+
+/-- A component that refers to no shape has no results exactly when it holds. -/
+theorem localResults_nil (k : Ctx) : ∀ (c : LocalComp) (x : Term),
+    localResults X k c x = [] ↔ LocalHolds G k.path c x
+  | .test t, x => by
+    rw [localResults, LocalHolds]; exact filter_vals X fun v => by simp
+  | .class_ c, x => by
+    rw [localResults, LocalHolds]; exact filter_vals X fun v => by simp [instB_iff]
+  | .minCount n, x => by
+    rw [localResults, LocalHolds, if_nil, Nat.not_lt,
+      count_ge (vals_nodup X _ _) (fun y => mem_vals X)]
+  | .maxCount n, x => by
+    rw [localResults, LocalHolds, if_nil, Nat.not_lt,
+      count_le (vals_nodup X _ _) (fun y => mem_vals X)]
+  | .uniqueLang, x => by
+    rw [localResults, LocalHolds, List.map_eq_nil_iff, dupLangs_nil]
+    exact ⟨fun h y z hy hz => h y ((mem_vals X).2 hy) z ((mem_vals X).2 hz),
+      fun h y hy z hz => h y z ((mem_vals X).1 hy) ((mem_vals X).1 hz)⟩
+  | .equals p, x => by
+    simp only [localResults, LocalHolds, List.map_eq_nil_iff, List.append_eq_nil_iff,
+      List.filter_eq_nil_iff, Bool.not_eq_true, Bool.not_eq_false', List.contains_iff_mem, mem_pred]
+    constructor
+    · rintro ⟨h1, h2⟩ v
+      exact ⟨fun hv => h1 v ((mem_vals X).2 hv), fun hv => (mem_vals X).1 (h2 v hv)⟩
+    · intro h
+      exact ⟨fun v hv => (h v).1 ((mem_vals X).1 hv), fun v hv => (mem_vals X).2 ((h v).2 hv)⟩
+  | .disjoint p, x => by
+    rw [localResults, LocalHolds]; exact filter_vals X fun v => by simp
+  | .lessThan p, x => by
+    simp only [localResults, LocalHolds, List.map_eq_nil_iff, List.flatMap_eq_nil_iff,
+      List.filter_eq_nil_iff, Bool.not_eq_true, Bool.not_eq_false', mem_pred]
+    exact ⟨fun h v w hv hw => h v ((mem_vals X).2 hv) w hw,
+      fun h v hv w hw => h v w ((mem_vals X).1 hv) hw⟩
+  | .lessThanOrEquals p, x => by
+    simp only [localResults, LocalHolds, List.map_eq_nil_iff, List.flatMap_eq_nil_iff,
+      List.filter_eq_nil_iff, Bool.not_eq_true, Bool.not_eq_false', mem_pred]
+    exact ⟨fun h v w hv hw => h v ((mem_vals X).2 hv) w hw,
+      fun h v hv w hw => h v w ((mem_vals X).1 hv) hw⟩
+  | .closed allowed, x => by
+    have hc : ∀ v, ((X.bySubj.get.getD v []).filter fun t => !allowedB allowed t.p) =
+        G.toList.filter fun t => t.s == v && !allowedB allowed t.p := fun v => by
+      rw [X.bySubj_eq, List.filter_filter]
+      congr 1; funext t; exact Bool.and_comm _ _
+    simp only [localResults, hc, LocalHolds, List.flatMap_eq_nil_iff, List.map_eq_nil_iff,
+      List.filter_eq_nil_iff, Graph.mem_toList, Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true',
+      not_and, Bool.not_eq_false]
+    constructor
+    · intro h v hv p o ht
+      have := h v ((mem_vals X).2 hv) ⟨v, p, o⟩ ht rfl
+      exact allowedB_iff.1 (by simpa using this)
+    · intro h v hv t ht hs
+      obtain ⟨s', p, o⟩ := t
+      simp only at hs; subst hs
+      have := allowedB_iff.2 (h _ ((mem_vals X).1 hv) p o ht)
+      simpa using this
+  | .hasValue t, x => by
+    rw [localResults, LocalHolds]
+    by_cases h : (vals X k.path x).contains t = true
+    · simp only [h, ↓reduceIte]
+      exact iff_of_true trivial ((mem_vals X).1 (List.contains_iff_mem.1 h))
+    · have h' : (vals X k.path x).contains t = false := by simpa using h
+      simp only [h', Bool.false_eq_true, ↓reduceIte]
+      exact iff_of_false (by simp) fun hv => h (List.contains_iff_mem.2 ((mem_vals X).2 hv))
+
+/-- Its results name the shape, the component and the focus node. -/
+theorem localResults_own {k : Ctx} {c : LocalComp} {x : Term} {r : Result}
+    (h : r ∈ localResults X k c x) : r.source = k.id ∧ r.component = c.iri ∧ r.focus = x := by
+  cases c <;> simp only [localResults] at h
+  all_goals first
+    | (obtain ⟨_, _, rfl⟩ := List.mem_map.1 h; exact ⟨rfl, rfl, rfl⟩)
+    | (obtain ⟨_, _, h⟩ := List.mem_flatMap.1 h
+       obtain ⟨_, _, rfl⟩ := List.mem_map.1 h; exact ⟨rfl, rfl, rfl⟩)
+    | (split at h
+       · rw [List.mem_singleton] at h; subst h; exact ⟨rfl, rfl, rfl⟩
+       · exact absurd h List.not_mem_nil)
+    | (split at h
+       · exact absurd h List.not_mem_nil
+       · rw [List.mem_singleton] at h; subst h; exact ⟨rfl, rfl, rfl⟩)
+
 /-! ## No results exactly when the node conforms -/
 
 mutual
@@ -119,40 +199,7 @@ theorem compsResults_nil (k : Ctx) : ∀ (cs : List Component) (x : Term),
     rw [compsResults, CompsHold, List.append_eq_nil_iff, compResults_nil k c x, compsResults_nil k cs x]
 theorem compResults_nil (k : Ctx) : ∀ (c : Component) (x : Term),
     compResults X k c x = [] ↔ CompHolds G k.path c x
-  | .test t, x => by
-    rw [compResults, CompHolds]; exact filter_vals X fun v => by simp
-  | .class_ c, x => by
-    rw [compResults, CompHolds]; exact filter_vals X fun v => by simp [instB_iff]
-  | .minCount n, x => by
-    rw [compResults, CompHolds, if_nil, Nat.not_lt,
-      count_ge (vals_nodup X _ _) (fun y => mem_vals X)]
-  | .maxCount n, x => by
-    rw [compResults, CompHolds, if_nil, Nat.not_lt,
-      count_le (vals_nodup X _ _) (fun y => mem_vals X)]
-  | .uniqueLang, x => by
-    rw [compResults, CompHolds, List.map_eq_nil_iff, dupLangs_nil]
-    exact ⟨fun h y z hy hz => h y ((mem_vals X).2 hy) z ((mem_vals X).2 hz),
-      fun h y hy z hz => h y z ((mem_vals X).1 hy) ((mem_vals X).1 hz)⟩
-  | .equals p, x => by
-    simp only [compResults, CompHolds, List.map_eq_nil_iff, List.append_eq_nil_iff,
-      List.filter_eq_nil_iff, Bool.not_eq_true, Bool.not_eq_false', List.contains_iff_mem, mem_pred]
-    constructor
-    · rintro ⟨h1, h2⟩ v
-      exact ⟨fun hv => h1 v ((mem_vals X).2 hv), fun hv => (mem_vals X).1 (h2 v hv)⟩
-    · intro h
-      exact ⟨fun v hv => (h v).1 ((mem_vals X).1 hv), fun v hv => (mem_vals X).2 ((h v).2 hv)⟩
-  | .disjoint p, x => by
-    rw [compResults, CompHolds]; exact filter_vals X fun v => by simp
-  | .lessThan p, x => by
-    simp only [compResults, CompHolds, List.map_eq_nil_iff, List.flatMap_eq_nil_iff,
-      List.filter_eq_nil_iff, Bool.not_eq_true, Bool.not_eq_false', mem_pred]
-    exact ⟨fun h v w hv hw => h v ((mem_vals X).2 hv) w hw,
-      fun h v hv w hw => h v w ((mem_vals X).1 hv) hw⟩
-  | .lessThanOrEquals p, x => by
-    simp only [compResults, CompHolds, List.map_eq_nil_iff, List.flatMap_eq_nil_iff,
-      List.filter_eq_nil_iff, Bool.not_eq_true, Bool.not_eq_false', mem_pred]
-    exact ⟨fun h v w hv hw => h v ((mem_vals X).2 hv) w hw,
-      fun h v hv w hw => h v w ((mem_vals X).1 hv) hw⟩
+  | .loc c, x => by rw [compResults, CompHolds]; exact localResults_nil X k c x
   | .not s, x => by
     rw [compResults, CompHolds]
     exact filter_vals X fun v => by
@@ -183,31 +230,6 @@ theorem compResults_nil (k : Ctx) : ∀ (c : Component) (x : Term),
     refine count_le ((vals_nodup X _ _).sublist List.filter_sublist) (fun y => ?_) n
     rw [List.mem_filter, mem_vals X, Bool.and_eq_true, List.isEmpty_iff, results_nil s y,
       noneOk_iff sibs y]
-  | .closed allowed, x => by
-    have hc : ∀ v, ((X.bySubj.get.getD v []).filter fun t => !allowedB allowed t.p) =
-        G.toList.filter fun t => t.s == v && !allowedB allowed t.p := fun v => by
-      rw [X.bySubj_eq, List.filter_filter]
-      congr 1; funext t; exact Bool.and_comm _ _
-    simp only [compResults, hc, CompHolds, List.flatMap_eq_nil_iff, List.map_eq_nil_iff,
-      List.filter_eq_nil_iff, Graph.mem_toList, Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true',
-      not_and, Bool.not_eq_false]
-    constructor
-    · intro h v hv p o ht
-      have := h v ((mem_vals X).2 hv) ⟨v, p, o⟩ ht rfl
-      exact allowedB_iff.1 (by simpa using this)
-    · intro h v hv t ht hs
-      obtain ⟨s', p, o⟩ := t
-      simp only at hs; subst hs
-      have := allowedB_iff.2 (h _ ((mem_vals X).1 hv) p o ht)
-      simpa using this
-  | .hasValue t, x => by
-    rw [compResults, CompHolds]
-    by_cases h : (vals X k.path x).contains t = true
-    · simp only [h, ↓reduceIte]
-      exact iff_of_true trivial ((mem_vals X).1 (List.contains_iff_mem.1 h))
-    · have h' : (vals X k.path x).contains t = false := by simpa using h
-      simp only [h', Bool.false_eq_true, ↓reduceIte]
-      exact iff_of_false (by simp) fun hv => h (List.contains_iff_mem.2 ((mem_vals X).2 hv))
 theorem allOk_iff : ∀ (ss : List Shape) (v : Term), allOk X ss v = true ↔ AllConform G ss v
   | [], v => by simp [allOk, AllConform]
   | s :: ss, v => by
@@ -288,17 +310,13 @@ theorem compResults_own {k : Ctx} {c : Component} {x : Term} {r : Result}
     (hnp : ∀ s, c ≠ .property s) (h : r ∈ compResults X k c x) :
     r.source = k.id ∧ r.component = c.iri ∧ r.focus = x := by
   cases c <;> simp only [compResults] at h
+  case loc c => exact localResults_own X h
+  case property s => exact absurd rfl (hnp _)
   all_goals first
-    | exact absurd rfl (hnp _)
     | (obtain ⟨_, _, rfl⟩ := List.mem_map.1 h; exact ⟨rfl, rfl, rfl⟩)
-    | (obtain ⟨_, _, h⟩ := List.mem_flatMap.1 h
-       obtain ⟨_, _, rfl⟩ := List.mem_map.1 h; exact ⟨rfl, rfl, rfl⟩)
     | (split at h
        · rw [List.mem_singleton] at h; subst h; exact ⟨rfl, rfl, rfl⟩
        · exact absurd h List.not_mem_nil)
-    | (split at h
-       · exact absurd h List.not_mem_nil
-       · rw [List.mem_singleton] at h; subst h; exact ⟨rfl, rfl, rfl⟩)
 
 private theorem own {k : Ctx} {P : Shape} {c : Component} {x : Term} {r : Result}
     (hid : P.id = k.id) (hpath : P.path = k.path) (hc : c ∈ P.comps) (hnp : ∀ s, c ≠ .property s)
@@ -334,15 +352,7 @@ theorem compResults_sound (k : Ctx) (P : Shape) (hid : P.id = k.id) (hpath : P.p
     rw [compResults] at h
     obtain ⟨v, -, hv⟩ := List.mem_flatMap.1 h
     exact results_sound s v r hv
-  | .test _, hc, _, _, h => own X hid hpath hc (fun _ e => by cases e) h
-  | .class_ _, hc, _, _, h => own X hid hpath hc (fun _ e => by cases e) h
-  | .minCount _, hc, _, _, h => own X hid hpath hc (fun _ e => by cases e) h
-  | .maxCount _, hc, _, _, h => own X hid hpath hc (fun _ e => by cases e) h
-  | .uniqueLang, hc, _, _, h => own X hid hpath hc (fun _ e => by cases e) h
-  | .equals _, hc, _, _, h => own X hid hpath hc (fun _ e => by cases e) h
-  | .disjoint _, hc, _, _, h => own X hid hpath hc (fun _ e => by cases e) h
-  | .lessThan _, hc, _, _, h => own X hid hpath hc (fun _ e => by cases e) h
-  | .lessThanOrEquals _, hc, _, _, h => own X hid hpath hc (fun _ e => by cases e) h
+  | .loc _, hc, _, _, h => own X hid hpath hc (fun _ e => by cases e) h
   | .not _, hc, _, _, h => own X hid hpath hc (fun _ e => by cases e) h
   | .and _, hc, _, _, h => own X hid hpath hc (fun _ e => by cases e) h
   | .or _, hc, _, _, h => own X hid hpath hc (fun _ e => by cases e) h
@@ -350,8 +360,6 @@ theorem compResults_sound (k : Ctx) (P : Shape) (hid : P.id = k.id) (hpath : P.p
   | .node _, hc, _, _, h => own X hid hpath hc (fun _ e => by cases e) h
   | .qualifiedMin .., hc, _, _, h => own X hid hpath hc (fun _ e => by cases e) h
   | .qualifiedMax .., hc, _, _, h => own X hid hpath hc (fun _ e => by cases e) h
-  | .closed _, hc, _, _, h => own X hid hpath hc (fun _ e => by cases e) h
-  | .hasValue _, hc, _, _, h => own X hid hpath hc (fun _ e => by cases e) h
 end
 
 end
