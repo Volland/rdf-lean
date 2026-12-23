@@ -13,7 +13,23 @@ namespace LeanRDF.Shacl.W3C
 
 open LeanRDF Shacl Vocab
 
-def dataDir : System.FilePath := "ShaclTests/data/core"
+/-- A suite: its name, its directory, its skip list and the reasons a test may be skipped for. -/
+structure Suite where
+  name : String
+  dir : System.FilePath
+  skip : System.FilePath
+  reasons : List String
+
+/-- The reasons a 1.0 test may be skipped. Recursion is not one: `validateSchema` validates
+recursive shapes. -/
+def allowedReasons : List String := ["sparql", "rdfs-entailment"]
+
+def core : Suite := ⟨"Core", "ShaclTests/data/core", "ShaclTests/data/skip.txt", allowedReasons⟩
+
+/-- The SHACL 1.2 Core tests at the commit `data/core12/SOURCE` names. `pending` marks what
+`add-shacl12-core` has not landed yet. -/
+def core12 : Suite := ⟨"1.2 Core", "ShaclTests/data/core12", "ShaclTests/data/skip12.txt",
+  ["condition", "target-where", "at-risk", "severity-default", "pending"]⟩
 
 def mf (n : String) : IRI := ⟨"http://www.w3.org/2001/sw/DataAccess/tests/test-manifest#" ++ n⟩
 def sht (n : String) : IRI := ⟨"http://www.w3.org/ns/shacl-test#" ++ n⟩
@@ -101,33 +117,29 @@ def runTest (t : Test) : IO (Option String) := do
         return none
 
 /-- The skip list: test key and reason. -/
-def skipList : IO (List (String × String)) := do
-  let src ← IO.FS.readFile (dataDir / ".." / "skip.txt")
+def skipList (file : System.FilePath) : IO (List (String × String)) := do
+  let src ← IO.FS.readFile file
   return (src.splitOn "\n").filterMap fun l =>
     if l.startsWith "#" then none else
     match (l.splitOn " ").filter (!·.isEmpty) with
     | [k, r] => some (k, r)
     | _ => none
 
-/-- The reasons a test may be skipped. Recursion is not one: `validateSchema` validates
-recursive shapes. -/
-def allowedReasons : List String := ["sparql", "rdfs-entailment"]
-
 -- @tg: implements:: [[openspec:shacl-core#SHACL W3C conformance]]
-/-- Run every test; the number passed and skipped, and the problems. -/
-def run : IO (Nat × Nat × List String) := do
-  let ts ← tests (dataDir / "manifest.ttl")
-  let skips ← skipList
+/-- Run every test of a suite; the number passed and skipped, and the problems. -/
+def run (suite : Suite) : IO (Nat × Nat × List String) := do
+  let ts ← tests (suite.dir / "manifest.ttl")
+  let skips ← skipList suite.skip
   let mut passed := 0
   let mut skipped := 0
   let mut problems : List String := []
   for t in ts do
-    let o ← runTest t
+    let o ← try runTest t catch e => pure (some s!"error: {e}")
     match skips.lookup t.key, o with
     | none, none => passed := passed + 1
     | none, some why => problems := problems ++ [s!"{t.key}: {why}"]
     | some r, some _ =>
-      if allowedReasons.contains r then skipped := skipped + 1
+      if suite.reasons.contains r then skipped := skipped + 1
       else problems := problems ++ [s!"{t.key}: skip reason {r} is not allowed"]
     | some _, none => problems := problems ++ [s!"{t.key} passes but is on the skip list"]
   return (passed, skipped, problems)
