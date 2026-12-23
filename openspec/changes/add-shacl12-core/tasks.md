@@ -32,8 +32,8 @@
 
 ## 5. Targets and settings
 
-- [ ] 5.1 `sh:shape` in the data graph and `sh:ShapeClass`; verified by tests `shape-001`, `targetClassImplicit-002`
-- [ ] 5.1a Names without a shape in `leanrdf-shacl` and `leanrdf-gate`; verified by *A shape the shapes graph does not have* and *Explicit targets at the gate*
+- [x] 5.1 `sh:shape` in the data graph and `sh:ShapeClass`; verified by tests `shape-001`, `targetClassImplicit-002`
+- [x] 5.1a Names without a shape in `leanrdf-shacl` and `leanrdf-gate`; verified by *A shape the shapes graph does not have* and *Explicit targets at the gate*
 - [ ] 5.2 `sh:severity`, `sh:message`, `sh:deactivated` on reified parameters; verified by their scenarios and tests `severity-003`, `severity-006`, `message-002`, `message-003`, `deactivated-003`
 - [ ] 5.3 Move the properties implemented from refused to read in `Support.lean`; verified by the scenarios of *Unsupported shapes are input errors*, as this change modifies them, in `shacl/` and `gate/`
 

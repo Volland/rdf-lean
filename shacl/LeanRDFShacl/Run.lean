@@ -42,6 +42,14 @@ def Result.toJsonObj (r : Result) : Json :=
      ("severity", Json.str r.severity.toNTriples),
      ("messages", Json.arr (r.messages.map (Json.str ·.toNTriples)).toArray)]
 
+-- @tg: implements:: [[openspec:shacl12-core#Explicit shape targets]]
+-- @tg: implements:: [[openspec:write-gate#Explicit targets at the gate]]
+/-- The triples `x sh:shape S` of the data graph whose `S` is not a shape of the schema, as
+pairs `(x, S)`: nothing would check `x` against it. -/
+def missingShapes (G : Graph) (σ : Schema) : List (Term × Term) :=
+  let ids : Std.HashSet Term := Std.HashSet.ofList (σ.shapes.toList.map (·.id))
+  (G.toList.filter fun t => t.p == .iri sh.shape && !ids.contains t.o).map fun t => (t.s, t.o)
+
 open Lean (Json) in
 -- @tg: implements:: [[openspec:shacl-core#The verdict counts what it checked]]
 /-- The number of pairs of a focus node and a shape that validation checks: those of the
@@ -98,6 +106,9 @@ def runCommand (args : List String) : IO (UInt32 × String) := do
     match readSchema SG with
     | .error e => return fail s!"shapes: {e}"
     | .ok σ =>
+      if let (x, s) :: _ := missingShapes G σ then
+        return fail s!"data: {x.toNTriples} names the shape {s.toNTriples} by sh:shape, which \
+          the shapes graph does not have"
       let rep := validateSchema G σ
       return (if rep.conforms then 0 else 1,
         if json then (rep.toVerdict σ (focusCount G σ)).compress else rep.toTurtle σ)

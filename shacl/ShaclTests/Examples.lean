@@ -24,7 +24,8 @@ private def good : Graph := ttl ":ada a :Person ; :name \"Ada\" ; :knows :alan .
 private def bad : Graph := ttl ":ada a :Person ; :name \"Ada\", \"A. Lovelace\" ; :knows :rex .
   :rex a :Dog ."
 
-#guard shapes.length == 1
+-- `:PersonShape` has the target; its property shapes are read too, for `sh:shape` to name
+#guard (shapes.filter fun s => s.targets.any (·.stated)).length == 1
 #guard (validate good shapes).conforms
 /- Two names, and a friend who is not a person. -/
 #guard (validate bad shapes).results.map (·.component.val) ==

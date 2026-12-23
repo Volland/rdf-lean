@@ -27,9 +27,9 @@ private def friendShapes : Graph := ttl
 
 -- @tg: verifies:: [[openspec:shacl-core#Shapes#Property shape with a path]] {level: unit}
 #guard match readShapes friendShapes with
-  | .ok [s] =>
+  | .ok (s :: _) =>
     (match s.targets with
-      | [.class_ c] => c == ex "Person"
+      | [.class_ c, .explicit _] => c == ex "Person"
       | _ => false) &&
     (match s.comps with
       | [.property p] =>
@@ -171,6 +171,6 @@ private def hasValueShape : List Shape := shapesOf
      .triple (ex "a") (ex "p") (ex "b")⟩)
 
 -- @tg: verifies:: [[openspec:shacl-core#Triple terms in validation#hasValue matches a triple term]] {level: unit}
-#guard (validate reifiedData hasValueShape).conforms && hasValueShape.length == 1
+#guard (validate reifiedData hasValueShape).conforms && hasValueShape.length == 2
 
 end LeanRDF.Shacl.Tests

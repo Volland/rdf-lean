@@ -192,6 +192,21 @@ private def tomInput : Input :=
       rej.certificates.isEmpty
   | .ok _ => false
 
+/-! ## Explicit targets -/
+
+private def namesMissing : String :=
+  "<http://example.org/alice> <http://www.w3.org/ns/shacl#shape> <http://example.org/Missing> .\n"
+
+-- @tg: verifies:: [[openspec:write-gate#Explicit targets at the gate#A write that names a missing shape is rejected]] {level: unit}
+#guard match admit { adaInput with delta := mkDelta namesMissing "" {derived := []} adaProof } with
+  | .error rej => rej.missingShapes == [(ex "alice", ex "Missing")] && rej.exitCode == 1 && rej.shacl.isEmpty
+  | .ok _ => false
+
+-- @tg: verifies:: [[openspec:write-gate#Explicit targets at the gate#Removing the triple repairs the store]] {level: unit}
+#guard (admit { adaInput with
+    store := adaInput.store ++ [mem 1000 (ex "alice") (.iri Shacl.sh.shape) (ex "Missing")],
+    delta := mkDelta "" namesMissing {derived := []} adaProof }).toOption.isSome
+
 /-! ## Record emission -/
 
 -- @tg: verifies:: [[openspec:write-gate#Record emission#Emitted records carry provenance]] {level: unit}

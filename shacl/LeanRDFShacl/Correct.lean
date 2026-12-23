@@ -177,6 +177,11 @@ theorem mem_targetNodes {tg : Target} {x : Term} : x ∈ targetNodes X tg ↔ Ta
     constructor
     · rintro ⟨⟨s, p', o⟩, ⟨ht, hp⟩, rfl⟩; simp only at hp; subst hp; exact ⟨s, ht⟩
     · rintro ⟨s, ht⟩; exact ⟨_, ⟨ht, rfl⟩, rfl⟩
+  | explicit s =>
+    simp only [targetNodes, X.byPred_eq, TargetHolds, List.mem_map, List.mem_filter, Graph.mem_toList, beq_iff_eq]
+    constructor
+    · rintro ⟨⟨y, p, o⟩, ⟨⟨ht, hp⟩, ho⟩, rfl⟩; simp only at hp ho; subst hp ho; exact ht
+    · intro ht; exact ⟨_, ⟨⟨ht, rfl⟩, rfl⟩, rfl⟩
 
 theorem ListOf.det {v : Term} {a b : List Term} (h : ListOf G v a) (h' : ListOf G v b) : a = b := by
   induction h generalizing b with

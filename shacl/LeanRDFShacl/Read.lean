@@ -174,12 +174,13 @@ private def propertiesByClass : List (Term × IRI) :=
     | [] => pure none
     | [p] => some <$> readPath X (G.size + 1) p
     | _ => throw s!"{n.toNTriples} has several paths"
-  let implicit := if (isA X n sh.NodeShape || isA X n sh.PropertyShape) && isA X n rdfs.Class
+  let implicit := if ((isA X n sh.NodeShape || isA X n sh.PropertyShape) && isA X n rdfs.Class)
+      || isA X n sh.ShapeClass
     then [Target.class_ n] else []
   let targets := (← (o sh.targetNode).mapM (targetNodeOf X)).map .node ++
     (← (o sh.targetClass).mapM iriOf).map (.class_ ∘ .iri) ++ implicit ++
     (← (o sh.targetSubjectsOf).mapM iriOf).map .subjectsOf ++
-    (← (o sh.targetObjectsOf).mapM iriOf).map .objectsOf
+    (← (o sh.targetObjectsOf).mapM iriOf).map .objectsOf ++ [.explicit n]
   let deactivated ← flagOf (o sh.deactivated)
   -- a reference to nothing constrains nothing: a misspelt name, unless it is `[]`
   let sub : Term → Except String Term := fun s => do
@@ -309,13 +310,15 @@ def RComp.toComponent : RComp Shape → Component
 
 end
 
-/-- The shape nodes of a shapes graph that have targets, explicit or implicit. -/
+/-- The shape nodes of a shapes graph that are read without a reference: first those with
+targets, explicit or implicit, then every other shape, which the data may name (`sh:shape`). -/
 private def shapeRoots {G : Graph} (X : GIdx G) : List Term :=
   let withTargets := [sh.targetNode, sh.targetClass, sh.targetSubjectsOf, sh.targetObjectsOf].flatMap
     fun p => (X.byPred.get.getD (.iri p) []).map (·.s)
   let implicit := ((X.byPred.get.getD (.iri rdf.type) []).filter fun t =>
-      (t.o == .iri sh.NodeShape || t.o == .iri sh.PropertyShape) && isA X t.s rdfs.Class).map (·.s)
-  uniqF (withTargets ++ implicit)
+      ((t.o == .iri sh.NodeShape || t.o == .iri sh.PropertyShape) && isA X t.s rdfs.Class)
+        || t.o == .iri sh.ShapeClass).map (·.s)
+  uniqF (withTargets ++ implicit ++ declaredShapes X)
 
 -- @tg: implements:: [[openspec:shacl-core#Shape schemas]]
 /-- Read a shapes graph, recursive or not, into a schema: the shapes with targets first, then

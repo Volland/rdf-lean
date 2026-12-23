@@ -124,6 +124,19 @@ a single-valued property. -/
             if isSh q then
               throw (unsupported n s!"{(Term.iri q).toNTriples} on a reifier of its {(Term.iri p).toNTriples}")
 
+-- @tg: implements:: [[openspec:shacl12-core#Explicit shape targets]]
+/-- The nodes of a shapes graph that are shapes by themselves: typed as one, or a subject of a
+target or a constraint parameter, except the values of `sh:parameter` in a constraint
+component, which declare a parameter. -/
+@[no_expose] def declaredShapes : List Term :=
+  let declarations := (withPred X (sh.iri "parameter")).filterMap fun t =>
+    if instB X t.s (.iri (sh.iri "ConstraintComponent")) then some t.o else none
+  let typed := ((withPred X rdf.type).filter fun t =>
+    t.o == .iri sh.NodeShape || t.o == .iri sh.PropertyShape || t.o == .iri sh.ShapeClass).map (·.s)
+  let used := (shapeProperties.flatMap fun p => (withPred X p).map (·.s)).filter
+    (!declarations.contains ·)
+  uniqF (typed ++ used)
+
 -- @tg: implements:: [[openspec:shacl-core#Unsupported shapes are input errors]]
 -- @tg: implements:: [[openspec:shacl-core#Ill-formed shapes are input errors]] {note: "undeclared shapes"}
 /-- Refuse a shapes graph that asks for something the reader would leave out: an entailment
@@ -134,16 +147,7 @@ constraint component, which declare a parameter and are no shapes. -/
 @[no_expose] def checkShapesGraph : Except String Unit := do
   if let t :: _ := withPred X (sh.iri "entailment") then
     throw (unsupported t.s s!"{(Term.iri (sh.iri "entailment")).toNTriples} {t.o.toNTriples}")
-  for t in withPred X rdf.type do
-    if t.o == .iri (sh.iri "ShapeClass") then
-      throw (unsupported t.s (Term.iri (sh.iri "ShapeClass")).toNTriples)
-  let declarations := (withPred X (sh.iri "parameter")).filterMap fun t =>
-    if instB X t.s (.iri (sh.iri "ConstraintComponent")) then some t.o else none
-  let typed := ((withPred X rdf.type).filter fun t =>
-    t.o == .iri sh.NodeShape || t.o == .iri sh.PropertyShape).map (·.s)
-  let used := (shapeProperties.flatMap fun p => (withPred X p).map (·.s)).filter
-    (!declarations.contains ·)
-  for n in uniqF (typed ++ used) do
+  for n in declaredShapes X do
     checkShape X n
 
 end

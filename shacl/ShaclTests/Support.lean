@@ -22,11 +22,15 @@ private def refused (src what : String) : Bool :=
   | .ok g => (match readShapes g with | .error e => hit e | .ok _ => false) &&
       (match readSchema g with | .error e => hit e | .ok _ => false)
 
+/-- The shapes with a target of their own: every other shape has only the `sh:shape` one. -/
+private def targeted (ss : List Shape) : List Shape :=
+  ss.filter fun s => s.targets.any (·.stated)
+
 /-- Both readers read the shapes graph, as `n` shapes with targets. -/
 private def read (src : String) (n : Nat) : Bool :=
   match ttl src with
   | .error _ => false
-  | .ok g => (match readShapes g with | .ok ss => ss.length == n | .error _ => false) &&
+  | .ok g => (match readShapes g with | .ok ss => (targeted ss).length == n | .error _ => false) &&
       (match readSchema g with | .ok _ => true | .error _ => false)
 
 private def shape (body : String) : String := "ex:S a sh:NodeShape ; sh:targetNode ex:a ; " ++ body
@@ -55,7 +59,6 @@ private def shape (body : String) : String := "ex:S a sh:NodeShape ; sh:targetNo
 -- @tg: verifies:: [[openspec:shacl-core#Unsupported shapes are input errors#Unknown targets and entailment are refused]] {level: unit}
 #guard refused "ex:S sh:targetWhere [ sh:class ex:C ] ; sh:nodeKind sh:IRI ." "shacl#targetWhere>"
 #guard refused "ex:S sh:target [ sh:select \"SELECT ?this WHERE { ?this ?p ?o }\" ] ." "shacl#target>"
-#guard refused "ex:S a sh:ShapeClass ; sh:nodeKind sh:IRI ." "shacl#ShapeClass>"
 #guard refused (shape "sh:nodeKind sh:IRI . <http://example.org/> sh:entailment <http://www.w3.org/ns/entailment/RDFS> .")
   "shacl#entailment>"
 
@@ -126,6 +129,13 @@ private def field (out k : String) : Option Lean.Json :=
     "--shapes", "ShaclTests/data/samples/unsupported-shapes.ttl", "--json"]
   unless code == 3 && field out "verdict" == some (.str "input-error") &&
       (out.splitOn "shacl#singleLine>").length == 2 do
+    throw (IO.userError s!"exit {code}\n{out}")
+
+-- @tg: verifies:: [[openspec:shacl12-core#Explicit shape targets#A shape the shapes graph does not have]] {level: e2e}
+#eval show IO Unit from do
+  let (code, out) ← runCommand ["validate", "--data", "ShaclTests/data/samples/missing-shape.ttl",
+    "--shapes", "ShaclTests/data/samples/no-shapes.ttl", "--json"]
+  unless code == 3 && (out.splitOn "example.org/Missing>").length == 2 do
     throw (IO.userError s!"exit {code}\n{out}")
 
 -- @tg: verifies:: [[openspec:shacl-core#The verdict counts what it checked#Nothing was checked]] {level: e2e}

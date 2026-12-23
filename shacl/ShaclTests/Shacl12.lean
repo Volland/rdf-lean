@@ -216,4 +216,22 @@ private def decided (shapes data : String) (conforms : Bool) : Bool :=
 #guard decided provenance cycle true
 #guard decided provenance "ex:a ex:source ex:b ." false
 
+/-! ## Explicit shape targets -/
+
+private def person : String := "ex:PersonShape sh:property [ sh:path ex:name ; sh:minCount 1 ] ."
+
+-- @tg: verifies:: [[openspec:shacl12-core#Explicit shape targets#The data names its shape]] {level: unit}
+#guard reports person "ex:alice sh:shape ex:PersonShape . ex:bob ex:age 1 ." [("MinCount", "")]
+
+#guard reports "ex:C a sh:ShapeClass ; sh:in ( ex:ok ) ." "ex:ok a ex:C . ex:no a ex:C ." [("In", ex "no")]
+
+/-- The pairs of `missingShapes`. -/
+private def missing (shapes data : String) : List (String × String) :=
+  match readSchema (ttl shapes) with
+  | .ok σ => (missingShapes (ttl data) σ).map fun (x, s) => (x.toNTriples, s.toNTriples)
+  | .error _ => [("unread", "")]
+
+#guard missing person "ex:alice sh:shape ex:Missing ." == [(ex "alice", ex "Missing")]
+#guard missing person "ex:alice sh:shape ex:PersonShape ." == []
+
 end LeanRDF.Shacl.Tests12

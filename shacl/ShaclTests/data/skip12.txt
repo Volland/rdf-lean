@@ -21,7 +21,5 @@ misc/severity-006 pending
 property/defaultValue-001 pending
 property/singleLine-001 at-risk
 property/values-001 pending
-targets/shape-001 pending
-targets/targetClassImplicit-002 pending
 targets/targetWhere-001 target-where
 validation-reports/conformance-disallows-001 severity-default

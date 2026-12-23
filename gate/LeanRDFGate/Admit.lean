@@ -177,22 +177,28 @@ structure Rejection where
   clashes : List (Regime × String) := []
   /-- Under `require-model`, the model that is missing or rejected. -/
   model : Option ModelReason := none
+  /-- Triples `x sh:shape S` of the post-state whose `S` the shapes graph does not have, as
+  pairs `(x, S)`. -/
+  missingShapes : List (Term × Term) := []
   /-- Why the records cannot be written. -/
   records : List String := []
   deriving Inhabited
 
 /-- The exit code of a rejection: 4 inconsistent, 2 a certificate or model rejected, 1 rejected
-by shapes (a violation or an undetermined focus node) or a missing model, 3 records that
+by shapes (a violation, an undetermined focus node or a `sh:shape` naming no shape) or a missing
+model, 3 records that
 cannot be written. -/
 def Rejection.exitCode (r : Rejection) : UInt32 :=
   if !r.clashes.isEmpty then 4
   else if !r.certificates.isEmpty || r.model.any (· != .missing) then 2
-  else if !r.shacl.isEmpty || !r.undetermined.isEmpty || r.model.isSome then 1
+  else if !r.shacl.isEmpty || !r.undetermined.isEmpty || !r.missingShapes.isEmpty || r.model.isSome
+    then 1
   else 3
 
 /-- The checks of a delta, before records are built. -/
 structure Checks where
   report : Shacl.SchemaReport
+  missingShapes : List (Term × Term)
   certificates : List (Triple × String)
   clashes : List (Regime × String)
   model : Option ModelReason
@@ -205,6 +211,8 @@ def checks (i : Input) : Checks :=
   let post := i.post
   let full := i.full
   { report := validateSchema full i.schema
+    -- @tg: implements:: [[openspec:write-gate#Explicit targets at the gate]]
+    missingShapes := missingShapes post i.schema
     certificates := i.delta.derived.filterMap fun d =>
       match checkDerived post d with
       | .ok () => none
@@ -225,7 +233,8 @@ def checks (i : Input) : Checks :=
 
 /-- The checks pass. -/
 def Checks.pass (c : Checks) : Bool :=
-  c.report.conforms && c.certificates.isEmpty && c.clashes.isEmpty && c.model.isNone
+  c.report.conforms && c.missingShapes.isEmpty && c.certificates.isEmpty && c.clashes.isEmpty &&
+    c.model.isNone
 
 -- @tg: implements:: [[openspec:write-gate#Admission decision]]
 /-- Admit a delta: the records to write, or every reason it is rejected. -/
@@ -238,7 +247,8 @@ def admit (i : Input) : Except Rejection (List Record) :=
   else
     .error { shacl := c.report.results,
              undetermined := c.report.undetermined.map fun (x, k) => (x, (i.schema.get k).id),
-             certificates := c.certificates, clashes := c.clashes, model := c.model }
+             certificates := c.certificates, clashes := c.clashes, model := c.model,
+             missingShapes := c.missingShapes }
 
 /-! ## Soundness -/
 
@@ -251,7 +261,7 @@ theorem pass_of_admit {i : Input} {rs : List Record} (h : admit i = .ok rs) :
 theorem pass_parts {c : Checks} (h : c.pass = true) :
     c.report.conforms = true ∧ c.certificates = [] ∧ c.clashes = [] ∧ c.model = none := by
   simp only [Checks.pass, Bool.and_eq_true, List.isEmpty_iff, Option.isNone_iff_eq_none] at h
-  exact ⟨h.1.1.1, h.1.1.2, h.1.2, h.2⟩
+  exact ⟨h.1.1.1.1, h.1.1.2, h.1.2, h.2⟩
 
 -- @tg: implements:: [[openspec:write-gate#Admission soundness]]
 /-- An admitted post-state with its derived triples conforms to the shapes schema. -/

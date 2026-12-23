@@ -35,12 +35,14 @@ def RootedIn (v : Term) (cs : List Term) : Prop :=
   (∃ i, v = .iri i) ∧ ∃ c ∈ cs, ValueNode G (.zeroOrMore (.pred rdfs.subClassOf)) v c
 
 -- @tg: implements:: [[openspec:shacl-core#SHACL Core semantics]] {note: "components without references"}
+-- @tg: implements:: [[openspec:shacl12-core#Explicit shape targets]]
 /-- A target selects a focus node (§2.1.3). -/
 def TargetHolds : Target → Term → Prop
   | .node t, x => x = t
   | .class_ c, x => InstanceOf G x c
   | .subjectsOf p, x => ∃ o, ⟨x, .iri p, o⟩ ∈ G
   | .objectsOf p, x => ∃ s, ⟨s, .iri p, x⟩ ∈ G
+  | .explicit s, x => ⟨x, .iri sh.shape, s⟩ ∈ G
 
 -- @tg: implements:: [[openspec:shacl12-core#List components]]
 /-- `v` is a SHACL list with the members `ms` in the data graph: `rdf:nil` without `rdf:first`

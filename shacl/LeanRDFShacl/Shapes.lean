@@ -67,7 +67,14 @@ inductive Target
   | class_ (c : Term)
   | subjectsOf (p : IRI)
   | objectsOf (p : IRI)
+  /-- The nodes the data graph names the shape for, by `sh:shape` (SHACL 1.2 §2.1.3). -/
+  | explicit (shape : Term)
   deriving Repr, Inhabited
+
+/-- A target the shapes graph states, not the `sh:shape` one every shape has. -/
+def Target.stated : Target → Bool
+  | .explicit _ => false
+  | _ => true
 
 /-- The constraint components that refer to no other shape, with their parameters (§4).
 `closed` carries the allowed properties (the predicate paths of the property shapes and

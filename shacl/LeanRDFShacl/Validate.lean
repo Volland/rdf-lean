@@ -82,6 +82,7 @@ def targetNodes : Target → List Term
   | .class_ c => ((X.byPred.get.getD (.iri rdf.type) []).filter fun t => instB X t.s c).map (·.s)
   | .subjectsOf p => (X.byPred.get.getD (.iri p) []).map (·.s)
   | .objectsOf p => (X.byPred.get.getD (.iri p) []).map (·.o)
+  | .explicit s => ((X.byPred.get.getD (.iri sh.shape) []).filter fun t => t.o == s).map (·.s)
 
 -- @tg: implements:: [[openspec:shacl12-core#List components]]
 /-- The members of the list `v`, walking at most `fuel` nodes (`listB_iff`). -/
