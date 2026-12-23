@@ -43,7 +43,7 @@
 - **THEN** both readers return an error naming it
 
 #### Scenario: A value with another meaning is refused
-- **WHEN** a shape has `sh:closed ex:Other`, a blank node as `sh:targetNode`, `sh:values` or `sh:defaultValue`, or a `sh:property` value without `sh:path`
+- **WHEN** a shape has `sh:closed ex:Other`, a blank node with triples as `sh:targetNode`, a blank node as `sh:values` or `sh:defaultValue`, or a `sh:property` value without `sh:path`
 - **THEN** both readers return an error
 
 #### Scenario: Annotations and deactivated shapes are read

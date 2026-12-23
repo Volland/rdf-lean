@@ -54,10 +54,16 @@ def instB (v c : Term) : Bool :=
   (valueNodesX X (.pred rdf.type) v).any fun t =>
     (valueNodesX X (.zeroOrMore (.pred rdfs.subClassOf)) t).contains c
 
-/-- The language tags used by two different value nodes. -/
-def dupLangs (vs : List Term) : List String :=
-  uniq (vs.filterMap fun y => match langOf y with
-    | some t => if vs.any (fun z => z != y && langOf z == some t) then some t else none
+-- @tg: implements:: [[openspec:shacl12-core#Root classes]]
+/-- `v` is rooted in one of the classes (`RootedIn`), computed. -/
+def rootedB (v : Term) (cs : List Term) : Bool :=
+  (match v with | .iri _ => true | _ => false) &&
+    cs.any fun c => (valueNodesX X (.zeroOrMore (.pred rdfs.subClassOf)) v).contains c
+
+/-- The languages, each with its base direction, used by two different value nodes. -/
+def dupLangs (vs : List Term) : List (String × Option Direction) :=
+  uniq (vs.filterMap fun y => match langKey y with
+    | some t => if vs.any (fun z => z != y && langKey z == some t) then some t else none
     | none => none)
 
 /-- Whether a predicate is allowed by `sh:closed`. -/
@@ -73,8 +79,12 @@ def predPath : Term → Option Path
 /-- The results of a component that refers to no shape, at a focus node. -/
 def localResults (k : Ctx) : LocalComp → Term → List Result
   | .test t, x => ((vals X k.path x).filter fun v => !t.ok v).map fun v => k.mk' x (some v) t.iri
-  | .class_ c, x =>
-    ((vals X k.path x).filter fun v => !instB X v c).map fun v => k.mk' x (some v) (LocalComp.class_ c).iri
+  | .class_ cs, x =>
+    ((vals X k.path x).filter fun v => !cs.any (instB X v)).map fun v =>
+      k.mk' x (some v) (LocalComp.class_ cs).iri
+  | .rootClass cs, x =>
+    ((vals X k.path x).filter fun v => !rootedB X v cs).map fun v =>
+      k.mk' x (some v) (LocalComp.rootClass cs).iri
   | .minCount n, x =>
     if (vals X k.path x).length < n then [k.mk' x none (LocalComp.minCount n).iri] else []
   | .maxCount n, x =>

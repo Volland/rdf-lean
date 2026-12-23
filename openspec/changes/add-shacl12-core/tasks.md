@@ -7,8 +7,8 @@
 ## 1. Term tests and unions
 
 - [x] 1.1 Vendor the W3C 1.2 Core suite at the pinned commit with a skip list and closed reasons; verified by a runner that fails on an unlisted failure
-- [ ] 1.2 `sh:TripleTerm`, lists for `sh:nodeKind`, `sh:datatype`, `sh:class`, and `sh:rootClass`: `Shapes`, `Semantics`, both validators and their proofs, annotated `implements`; verified by the scenarios of *Unions* and *Root classes* and tests `nodeKind-002`, `datatype-003`, `datatype-004`, `class-002`, `rootClass-001`
-- [ ] 1.3 `sh:uniqueLang` with base direction; verified by `uniqueLang-003`
+- [x] 1.2 `sh:TripleTerm`, lists for `sh:nodeKind`, `sh:datatype`, `sh:class`, and `sh:rootClass`: `Shapes`, `Semantics`, both validators and their proofs, annotated `implements`; verified by the scenarios of *Unions* and *Root classes* and tests `nodeKind-002`, `datatype-003`, `datatype-004`, `class-002`, `rootClass-001`
+- [x] 1.3 `sh:uniqueLang` with base direction; verified by `uniqueLang-003`
 
 ## 2. Property pairs
 

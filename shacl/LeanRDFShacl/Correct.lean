@@ -63,27 +63,33 @@ theorem count_le {l : List Term} {P : Term → Prop} (hl : l.Nodup) (hP : ∀ y,
   ⟨fun h m hm hmP => Nat.le_trans (List.Nodup.length_le_of_subset hm fun y hy => (hP y).2 (hmP y hy)) h,
     fun h => h l hl fun y hy => (hP y).1 hy⟩
 
+theorem rootedB_iff {v : Term} {cs : List Term} : rootedB X v cs = true ↔ RootedIn G v cs := by
+  simp only [rootedB, RootedIn, Bool.and_eq_true, List.any_eq_true, List.contains_iff_mem,
+    valueNodesX_eq, valueNodes_iff]
+  refine and_congr_left' ?_
+  cases v <;> simp
+
 theorem dupLangs_nil {vs : List Term} :
-    dupLangs vs = [] ↔ ∀ y ∈ vs, ∀ z ∈ vs, y ≠ z → langOf y = none ∨ langOf y ≠ langOf z := by
+    dupLangs vs = [] ↔ ∀ y ∈ vs, ∀ z ∈ vs, y ≠ z → langKey y = none ∨ langKey y ≠ langKey z := by
   rw [List.eq_nil_iff_forall_not_mem]
   simp only [dupLangs, mem_uniq, List.mem_filterMap]
   constructor
   · intro h y hy z hz hne
-    cases hl : langOf y with
+    cases hl : langKey y with
     | none => exact .inl rfl
     | some t =>
       refine .inr fun heq => h t ⟨y, hy, ?_⟩
-      have hany : (vs.any fun z => z != y && langOf z == some t) = true :=
+      have hany : (vs.any fun z => z != y && langKey z == some t) = true :=
         List.any_eq_true.2 ⟨z, hz, by
           simp only [Bool.and_eq_true, bne_iff_ne, ne_eq, beq_iff_eq]
           exact ⟨Ne.symm hne, heq.symm⟩⟩
       simp only [hl, hany, ↓reduceIte]
   · rintro h t ⟨y, hy, hf⟩
-    cases hl : langOf y with
+    cases hl : langKey y with
     | none => rw [hl] at hf; cases hf
     | some t' =>
       simp only [hl] at hf
-      by_cases hany : (vs.any fun z => z != y && langOf z == some t') = true
+      by_cases hany : (vs.any fun z => z != y && langKey z == some t') = true
       · obtain ⟨z, hz, hzz⟩ := List.any_eq_true.1 hany
         simp only [Bool.and_eq_true, bne_iff_ne, ne_eq, beq_iff_eq] at hzz
         rcases h y hy z hz (Ne.symm hzz.1) with h' | h'
@@ -109,8 +115,10 @@ theorem localResults_nil (k : Ctx) : ∀ (c : LocalComp) (x : Term),
     localResults X k c x = [] ↔ LocalHolds G k.path c x
   | .test t, x => by
     rw [localResults, LocalHolds]; exact filter_vals X fun v => by simp
-  | .class_ c, x => by
+  | .class_ cs, x => by
     rw [localResults, LocalHolds]; exact filter_vals X fun v => by simp [instB_iff]
+  | .rootClass cs, x => by
+    rw [localResults, LocalHolds]; exact filter_vals X fun v => by simp [rootedB_iff]
   | .minCount n, x => by
     rw [localResults, LocalHolds, if_nil, Nat.not_lt,
       count_ge (vals_nodup X _ _) (fun y => mem_vals X)]

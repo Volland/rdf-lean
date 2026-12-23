@@ -98,14 +98,28 @@ private def flagOf (vs : List Term) : Except String Bool := do
     | _ => throw s!"not a boolean: {v.toNTriples}"
   return vs.any isTrue
 
-/-- A target node, an IRI or a literal (§2.1.3.1). -/
+/-- A target node (§2.1.3.1): an IRI, a literal, or a blank node the shapes graph says nothing
+about (one with triples is a node expression, which LeanRDF does not evaluate). -/
 private def targetNodeOf : Term → Except String Term
   | t@(.iri _) | t@(.lit _) => .ok t
+  | t@(.bnode _) =>
+    if (X.bySubj.get.getD t []).isEmpty then .ok t else .error s!"not a target node: {t.toNTriples}"
   | t => .error s!"not a target node: {t.toNTriples}"
+
+-- @tg: implements:: [[openspec:shacl12-core#Unions of classes, datatypes and node kinds]]
+/-- The members of a union: those of a list, or the value itself. -/
+private def unionOf : Term → Except String (List Term)
+  | t@(.bnode _) => readList X (G.size + 1) t
+  | t => .ok [t]
 
 private def iriOf : Term → Except String IRI
   | .iri i => .ok i
   | t => .error s!"not an IRI: {t.toNTriples}"
+
+/-- A node kind that is not a union itself, as a member of a `sh:nodeKind` list must be. -/
+private def plainKind : NodeKind → Bool
+  | .iri | .bnode | .literal | .tripleTerm => true
+  | _ => false
 
 private def nodeKindOf (t : Term) : Except String NodeKind :=
   if t == .iri sh.IRI then .ok .iri
@@ -114,6 +128,7 @@ private def nodeKindOf (t : Term) : Except String NodeKind :=
   else if t == .iri sh.BlankNodeOrIRI then .ok .bnodeOrIri
   else if t == .iri sh.BlankNodeOrLiteral then .ok .bnodeOrLiteral
   else if t == .iri sh.IRIOrLiteral then .ok .iriOrLiteral
+  else if t == .iri sh.TripleTerm then .ok .tripleTerm
   else .error s!"not a node kind: {t.toNTriples}"
 
 /-- `n` is a SHACL instance of `c` in the shapes graph. -/
@@ -131,7 +146,7 @@ private def isA (n : Term) (c : IRI) : Bool := instB X n (.iri c)
     | _ => throw s!"{n.toNTriples} has several paths"
   let implicit := if (isA X n sh.NodeShape || isA X n sh.PropertyShape) && isA X n rdfs.Class
     then [Target.class_ n] else []
-  let targets := (← (o sh.targetNode).mapM targetNodeOf).map .node ++
+  let targets := (← (o sh.targetNode).mapM (targetNodeOf X)).map .node ++
     (← (o sh.targetClass).mapM iriOf).map (.class_ ∘ .iri) ++ implicit ++
     (← (o sh.targetSubjectsOf).mapM iriOf).map .subjectsOf ++
     (← (o sh.targetObjectsOf).mapM iriOf).map .objectsOf
@@ -146,9 +161,17 @@ private def isA (n : Term) (c : IRI) : Bool := instB X n (.iri c)
     return s
   let lc : LocalComp → RComp Term := .loc
   let mut comps : Array (RComp Term) := #[]
-  for c in o sh.class do comps := comps.push (lc <| .class_ (.iri (← iriOf c)))
-  for d in o sh.datatype do comps := comps.push (lc <| .test (.datatype (← iriOf d)))
-  for k in o sh.nodeKind do comps := comps.push (lc <| .test (.nodeKind (← nodeKindOf k)))
+  let classes (v : Term) : Except String (List Term) := do
+    (← unionOf X v).mapM fun c => .iri <$> iriOf c
+  for c in o sh.class do comps := comps.push (lc <| .class_ (← classes c))
+  for c in o sh.rootClass do comps := comps.push (lc <| .rootClass (← classes c))
+  for d in o sh.datatype do
+    comps := comps.push (lc <| .test (.datatype (← (← unionOf X d).mapM iriOf)))
+  for k in o sh.nodeKind do
+    let kinds ← (← unionOf X k).mapM nodeKindOf
+    if (match k with | .bnode _ => true | _ => false) && !kinds.all plainKind then
+      throw s!"a combined node kind in a list at {n.toNTriples}"
+    comps := comps.push (lc <| .test (.nodeKind kinds))
   for v in o sh.minCount do comps := comps.push (lc <| .minCount (← natOf v))
   for v in o sh.maxCount do comps := comps.push (lc <| .maxCount (← natOf v))
   for (p, b) in [(sh.minExclusive, Bound.minExclusive), (sh.minInclusive, .minInclusive),

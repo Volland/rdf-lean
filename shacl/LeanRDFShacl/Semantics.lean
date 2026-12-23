@@ -28,15 +28,22 @@ the data graph. -/
 def InstanceOf (v c : Term) : Prop :=
   ∃ t, ⟨v, .iri rdf.type, t⟩ ∈ G ∧ ValueNode G (.zeroOrMore (.pred rdfs.subClassOf)) t c
 
+-- @tg: implements:: [[openspec:shacl12-core#Root classes]]
+/-- `v` is an IRI that is one of the classes or, transitively, a subclass of one in the data
+graph (SHACL 1.2 §4.1.4, `sh:rootClass`). -/
+def RootedIn (v : Term) (cs : List Term) : Prop :=
+  (∃ i, v = .iri i) ∧ ∃ c ∈ cs, ValueNode G (.zeroOrMore (.pred rdfs.subClassOf)) v c
+
 -- @tg: implements:: [[openspec:shacl-core#SHACL Core semantics]] {note: "components without references"}
 /-- A component that refers to no shape holds at a focus node (§4), given the shape's path. -/
 def LocalHolds (path : Option Path) : LocalComp → Term → Prop
   | .test t, x => ∀ v, VN G path x v → t.ok v = true
-  | .class_ c, x => ∀ v, VN G path x v → InstanceOf G v c
+  | .class_ cs, x => ∀ v, VN G path x v → ∃ c ∈ cs, InstanceOf G v c
+  | .rootClass cs, x => ∀ v, VN G path x v → RootedIn G v cs
   | .minCount n, x => ∃ l : List Term, l.Nodup ∧ (∀ y ∈ l, VN G path x y) ∧ n ≤ l.length
   | .maxCount n, x => ∀ l : List Term, l.Nodup → (∀ y ∈ l, VN G path x y) → l.length ≤ n
   | .uniqueLang, x => ∀ y z, VN G path x y → VN G path x z → y ≠ z →
-      langOf y = none ∨ langOf y ≠ langOf z
+      langKey y = none ∨ langKey y ≠ langKey z
   | .equals p, x => ∀ v, VN G path x v ↔ ⟨x, .iri p, v⟩ ∈ G
   | .disjoint p, x => ∀ v, VN G path x v → ⟨x, .iri p, v⟩ ∉ G
   | .lessThan p, x => ∀ v w, VN G path x v → ⟨x, .iri p, w⟩ ∈ G → lessB false v w = true

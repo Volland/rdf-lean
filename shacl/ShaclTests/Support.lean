@@ -62,8 +62,9 @@ private def shape (body : String) : String := "ex:S a sh:NodeShape ; sh:targetNo
 
 -- @tg: verifies:: [[openspec:shacl-core#Unsupported shapes are input errors#A value with another meaning is refused]] {level: unit}
 #guard refused (shape "sh:closed sh:ByTypes .") "not a boolean"
-#guard refused (shape "sh:class ( ex:C ex:D ) .") "not an IRI"
+#guard refused (shape "sh:targetClass ( ex:C ex:D ) .") "not an IRI"
 #guard refused "ex:S a sh:NodeShape ; sh:targetNode [ sh:select \"…\" ] ." "not a target node"
+#guard read "ex:S a sh:NodeShape ; sh:targetNode _:b ; sh:nodeKind sh:BlankNode ." 1
 #guard refused (shape "sh:property ex:Missing .") "has no sh:path"
 
 -- @tg: verifies:: [[openspec:shacl-core#Unsupported shapes are input errors#Annotations and deactivated shapes are read]] {level: unit}

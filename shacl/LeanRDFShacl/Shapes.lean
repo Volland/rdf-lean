@@ -28,15 +28,17 @@ inductive NodeKind
   | bnodeOrIri
   | bnodeOrLiteral
   | iriOrLiteral
+  | tripleTerm
   deriving BEq, Repr, Inhabited
 
 -- @tg: implements:: [[openspec:shacl-core#Triple terms in validation]]
-/-- Whether a term has the node kind; a triple term has none of them. -/
+/-- Whether a term has the node kind; a triple term has only `sh:TripleTerm` (SHACL 1.2). -/
 def NodeKind.holds : NodeKind → Term → Bool
   | .iri, .iri _ | .bnode, .bnode _ | .literal, .lit _ => true
   | .bnodeOrIri, .iri _ | .bnodeOrIri, .bnode _ => true
   | .bnodeOrLiteral, .bnode _ | .bnodeOrLiteral, .lit _ => true
   | .iriOrLiteral, .iri _ | .iriOrLiteral, .lit _ => true
+  | .tripleTerm, .triple _ _ _ => true
   | _, _ => false
 
 /-- The value range components (§4.3). -/
@@ -49,8 +51,8 @@ inductive Bound
 
 /-- Tests of one value node that look only at the term (§4.1, §4.3, §4.4, §4.8.3). -/
 inductive TermTest
-  | datatype (d : IRI)
-  | nodeKind (k : NodeKind)
+  | datatype (ds : List IRI)
+  | nodeKind (ks : List NodeKind)
   | range (b : Bound) (bound : Term)
   | minLength (n : Nat)
   | maxLength (n : Nat)
@@ -72,7 +74,8 @@ inductive Target
 `sh:ignoredProperties`). -/
 inductive LocalComp where
   | test (t : TermTest)
-  | class_ (c : Term)
+  | class_ (cs : List Term)
+  | rootClass (cs : List Term)
   | minCount (n : Nat)
   | maxCount (n : Nat)
   | uniqueLang
@@ -148,16 +151,24 @@ def termStr? : Term → Option String
   | .lit l => some l.lexical
   | .bnode _ | .triple _ _ _ => none
 
+-- @tg: implements:: [[openspec:shacl12-core#Unique languages with base direction]]
+/-- What `sh:uniqueLang` compares: the language tag and the base direction (SHACL 1.2). -/
+def langKey : Term → Option (String × Option Direction)
+  | .lit (.lang _ t) => some (t, none)
+  | .lit (.dirLang _ t d) => some (t, some d)
+  | _ => none
+
 /-- The language tag of a term. -/
 def langOf : Term → Option String
   | .lit (.lang _ t) | .lit (.dirLang _ t _) => some t
   | _ => none
 
+-- @tg: implements:: [[openspec:shacl12-core#Unions of classes, datatypes and node kinds]]
 /-- Whether a value node passes a term test (§4). -/
 def TermTest.ok : TermTest → Term → Bool
-  | .datatype d, .lit l => l.datatype == d && (!recognized d || l.value?.isSome)
+  | .datatype ds, .lit l => ds.any fun d => l.datatype == d && (!recognized d || l.value?.isSome)
   | .datatype _, _ => false
-  | .nodeKind k, v => k.holds v
+  | .nodeKind ks, v => ks.any (·.holds v)
   | .range b bound, v =>
     match termCompare? v bound, b with
     | some .gt, .minExclusive => true
@@ -203,6 +214,7 @@ def TermTest.iri : TermTest → IRI
 def LocalComp.iri : LocalComp → IRI
   | .test t => t.iri
   | .class_ _ => cc "Class"
+  | .rootClass _ => cc "RootClass"
   | .minCount _ => cc "MinCount"
   | .maxCount _ => cc "MaxCount"
   | .uniqueLang => cc "UniqueLang"

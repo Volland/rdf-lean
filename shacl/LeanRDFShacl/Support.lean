@@ -36,7 +36,7 @@ messages and `sh:deactivated`. -/
 def readProperties : List IRI :=
   [sh.targetNode, sh.targetClass, sh.targetSubjectsOf, sh.targetObjectsOf, sh.path,
    sh.deactivated, sh.severity, sh.message,
-   sh.class, sh.datatype, sh.nodeKind, sh.minCount, sh.maxCount,
+   sh.class, sh.rootClass, sh.datatype, sh.nodeKind, sh.minCount, sh.maxCount,
    sh.minExclusive, sh.minInclusive, sh.maxExclusive, sh.maxInclusive,
    sh.minLength, sh.maxLength, sh.pattern, sh.flags, sh.languageIn, sh.uniqueLang,
    sh.equals, sh.disjoint, sh.lessThan, sh.lessThanOrEquals,
